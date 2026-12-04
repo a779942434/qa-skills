@@ -8,12 +8,13 @@ python scripts/qa_case.py oracle --run-dir <run-dir> --requirement R-01 --mode u
 python scripts/qa_case.py decision --run-dir <run-dir> --requirement R-01 --status confirmed --resolution "<产品口径>"
 python scripts/qa_case.py audit --run-dir <run-dir> --strict
 python scripts/qa_case.py gaps --run-dir <run-dir> --strict
+python scripts/qa_case.py triage --run-dir <run-dir> --action init   # 失败 ≥3 条时批量分流（set/check 见 --help）
 python scripts/qa_case.py report --run-dir <run-dir>
 ```
 
 `audit` 退出码：0=通过，1=质量缺口，2=结构损坏。
 `gaps --strict` 退出码：0=ready，1=仍有阻塞缺口；它回答“还有什么没测/没通过/证据过期”，不等同于 audit 的结构门禁。
-`init --from-cases` 可导入完整 `coverage.json` sidecar（requirements/cases/invariants/exclusions/decisions），也可继续导入纯 cases 数组。
+`init --from-cases` 可导入完整 `coverage.json` sidecar 或纯 cases 数组。
 
 ## 文件职责
 
@@ -22,7 +23,8 @@ python scripts/qa_case.py report --run-dir <run-dir>
 | `manifest.json` | 运行范围、模式、环境快照、工具采纳、状态 |
 | `contract.json` | 需求条款、原文引用、状态、判定依据（oracle）、数据依赖、产品决策 |
 | `coverage.json` | 需求点→风险→用例→不变量；排除项必须写理由 |
-| `evidence/index.json` | UI/API/DB/下游/replay 证据、关联用例/缺陷、哈希、需求版本/环境快照/数据批次绑定 |
+| `evidence/index.json` | 各类证据、E0–E4 分级、关联用例/缺陷、哈希与版本/环境/批次绑定 |
+| `triage.json` / `triage_<日期>.md` | 批量失败分流：分类、证据级别、依据、重跑与处置 |
 | `defects.json` | 唯一缺陷主账：分类、置信度、复现、证据ID、ONES状态 |
 | `run_state.json` / `data_ledger.json` | 用例检查点、数据台账和清理状态 |
 | `judgements.jsonl` | `qa_action` 判定埋点，adoption 的客观依据 |
@@ -33,9 +35,13 @@ python scripts/qa_case.py report --run-dir <run-dir>
 - `implementation_defect` 才能进入 ONES；`requirement_risk`、`environment_blocked`、`test_artifact` 分别进入决策、阻塞、脚本问题台账。
 - 每条 `R-xx` 必须有 `oracle.mode` + `oracle.expected` 才能自动判缺陷；口径未定时用 `decision` 记录 `open/pending`，确认后写 `confirmed/approved/resolved`。
 - P0/P1 缺陷至少两个证据通道，或显式声明 `allow_single_channel=true` 的确定性 API/SQL 复现。
-- 正式缺陷必须有需求引用、证据ID、2/2 或确定性接口复现。
+- 正式缺陷必须有需求引用、证据ID、2/2 或确定性接口复现；证据分 E0 口述/E1 文档/E2 代码/E3 运行/E4 多通道，缺陷 `ready` 及以上必须有 E3/E4。
 - 证据自动绑定当前需求版本、环境快照和数据批次；需求/环境/批次变化后，旧证据会被 `gaps` 标为 `stale`，不能继续当作通过依据。
 - 旧运行目录缺少新文件时按 legacy 只读兼容；不要为了审计回填伪造数据。
+
+## 批量失败分流
+
+失败 ≥3 条先 `triage init`：A 需 E3/E4 + S 复核；B1/B2 需 `--basis`；C 需 `--retest`；D 需 note 或工单；U 需 note，`check --strict` 阻断未闭环。默认阈值 3，校验失败不落盘。
 
 ## gaps 分类
 

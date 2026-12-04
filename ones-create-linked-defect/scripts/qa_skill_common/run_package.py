@@ -32,6 +32,42 @@ TERMINAL_DECISION_STATUSES = frozenset({"resolved", "approved", "confirmed", "wa
 WAIVED_DECISION_STATUSES = frozenset({"waived"})
 VALID_ORACLE_MODES = frozenset({"ui", "api", "db", "mixed", "downstream"})
 
+# 证据分级：E0 口述 < E1 文档 < E2 代码 < E3 单通道运行 < E4 多通道独立复现。
+# 缺陷准入只认运行证据（E3/E4），文档和代码只能支撑分析，不能支撑“已复现”。
+EVIDENCE_LEVELS = ("E0", "E1", "E2", "E3", "E4")
+EVIDENCE_LEVEL_LABELS = {
+    "E0": "用户口述",
+    "E1": "需求/文档原文",
+    "E2": "代码/配置静态证据",
+    "E3": "单通道运行证据",
+    "E4": "多通道独立复现",
+}
+RUNNING_EVIDENCE_LEVELS = frozenset({"E3", "E4"})
+DEFAULT_LEVEL_BY_TYPE = {
+    "ui": "E3",
+    "api": "E3",
+    "db": "E3",
+    "mixed": "E3",
+    "downstream": "E3",
+    "replay": "E3",
+    "code": "E2",
+    "doc": "E1",
+    "user": "E0",
+}
+
+
+def normalize_evidence_level(level: str | None, evidence_type: str = "") -> str:
+    """把显式 level 规范化；缺省时按证据类型推默认值。"""
+    raw = str(level or "").strip().upper()
+    if raw in EVIDENCE_LEVELS:
+        return raw
+    return DEFAULT_LEVEL_BY_TYPE.get(str(evidence_type or "").strip().lower(), "")
+
+
+def evidence_level_of(item: dict) -> str:
+    """读取一条证据的分级；旧证据没有 level 时按 type 推断，保持兼容。"""
+    return normalize_evidence_level(item.get("level"), item.get("type") or "")
+
 
 def _now() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
@@ -772,8 +808,14 @@ def add_evidence(
     reproduction: dict | None = None,
     binding: dict | None = None,
     valid_until: str = "",
+    level: str = "",
+    source_ref: str = "",
 ) -> dict:
-    """把证据加入 index；路径优先保存为 run-dir 相对路径。"""
+    """把证据加入 index；路径优先保存为 run-dir 相对路径。
+
+    level 缺省时按 source 推断（ui/api/db → E3，code → E2，doc → E1，user → E0）。
+    source_ref 记录证据出处（接口名、截图场景、日志行号），供缺陷复盘直接引用。
+    """
     run_dir = Path(run_dir).expanduser()
     evidence_path = Path(path).expanduser()
     if not evidence_path.is_absolute():
@@ -806,10 +848,13 @@ def add_evidence(
         "page_fingerprint": "",
     }
     auto_binding.update({k: v for k, v in (binding or {}).items() if v not in (None, "")})
+    evidence_type = str(source or "ui").lower()
     item = {
         "id": "EV-" + hashlib.sha256((rel + _now()).encode("utf-8")).hexdigest()[:12],
         "path": rel,
-        "type": str(source or "ui").lower(),
+        "type": evidence_type,
+        "level": normalize_evidence_level(level, evidence_type) or "E3",
+        "source_ref": str(source_ref or ""),
         "case_id": case_id,
         "defect_id": defect_id,
         "captured_at": _now(),
@@ -931,6 +976,13 @@ def audit_run_package(run_dir: str | Path, *, strict: bool = False) -> dict[str,
         for eid in defect.get("evidence_ids") or []:
             if eid not in evidence_by_id:
                 errors.append(f"{defect.get('id', '')}: 证据ID不存在 {eid}")
+        if status in ("ready", "submitted", "verified"):
+            linked_levels = [evidence_level_of(evidence_by_id[eid])
+                             for eid in defect.get("evidence_ids") or [] if eid in evidence_by_id]
+            if not any(lv in RUNNING_EVIDENCE_LEVELS for lv in linked_levels):
+                seen = "/".join(linked_levels) or "无"
+                (errors if strict else warnings).append(
+                    f"{defect.get('id', '')}: 缺陷缺少 E3/E4 运行证据（当前 {seen}）")
 
     ledger_path = package_paths(run_dir)["data_ledger"]
     ledger = _read_json(ledger_path, {})
@@ -963,6 +1015,8 @@ def audit_run_package(run_dir: str | Path, *, strict: bool = False) -> dict[str,
         "invariants": cov["summary"]["invariants"],
         "invariant_coverage": cov["summary"]["invariant_coverage"],
         "evidence_items": len(evidence_items),
+        "evidence_by_level": {lv: sum(1 for item in evidence_items if evidence_level_of(item) == lv)
+                              for lv in EVIDENCE_LEVELS},
         "stale_evidence": stale_evidence,
         "unbound_evidence": unbound_evidence,
         "defects": len(defects),

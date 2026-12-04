@@ -37,6 +37,7 @@ from . import gaps as gaps_mod
 from . import metrics as metrics_mod
 from . import oracle
 from . import run_package
+from . import triage as triage_mod
 from .phase_runner import RunState
 
 # stdout 硬上限（4 KiB）。依据：单次工具结果控制在 ~600–1000 tokens 量级，
@@ -549,6 +550,48 @@ def cmd_decision(args):
         return _err("写入决策失败: {}".format(exc), code=1, run_dir=run_dir)
     return _finish({"status": "updated", "decision": rec}, kind="decision",
                    run_dir=run_dir, label="decision", code=0)
+
+
+def cmd_triage(args):
+    """批量失败分流：init / set / check / render 四步。"""
+    run_dir = Path(args.run_dir).expanduser()
+    action = args.action
+    if action != "init" and not triage_mod.triage_path(run_dir).exists():
+        return _err("分流表不存在，先跑 qa_case.py triage init", code=2, run_dir=run_dir)
+    try:
+        if action == "init":
+            result = triage_mod.init_triage(
+                run_dir, threshold=args.threshold, date=args.date or "", force=args.force)
+            payload = {"status": "triaged", **result}
+            code = 0
+        elif action == "set":
+            if not args.case:
+                return _err("set 需要 --case", code=2, run_dir=run_dir)
+            result = triage_mod.set_classification(
+                run_dir, args.case, cls=getattr(args, "class"),
+                level=args.evidence_level or "", evidence_source=args.evidence_source or "",
+                basis=args.basis or "", retest=args.retest or "", note=args.note or "",
+                s_review=args.s_review or "", g_signal=args.g_signal or "",
+                disposition=args.disposition or "", defect_id=args.defect or "")
+            payload = {"ok": result["ok"], "item": result["item"]}
+            if result.get("errors"):
+                payload["errors"] = result["errors"]
+            if result.get("markdown"):
+                payload["markdown"] = result["markdown"]
+            code = 0 if result["ok"] else 1
+        elif action == "check":
+            result = triage_mod.check_triage(run_dir, strict=args.strict)
+            payload = {"ok": result["ok"], "errors": result["errors"],
+                       "summary": result["summary"]}
+            code = 0 if result["ok"] else 1
+        else:  # render
+            payload = {"markdown": str(triage_mod.render_triage(run_dir))}
+            code = 0
+    except FileNotFoundError as exc:
+        return _err(str(exc), code=2, run_dir=run_dir)
+    except (KeyError, ValueError) as exc:
+        return _err(str(exc), code=1, run_dir=run_dir)
+    return _finish(payload, kind="triage", run_dir=run_dir, label="triage", code=code)
 
 
 def cmd_metrics(args):
@@ -1172,6 +1215,27 @@ def build_parser():
     p.add_argument("--applies-to", default="", help="适用环境/租户/版本")
     p.add_argument("--valid-until", default="", help="决策有效期（日期或 ISO 时间）")
     p.set_defaults(func=cmd_decision)
+
+    p = sub.add_parser("triage", help="批量失败分流：先全局扫描再个体定性")
+    p.add_argument("--run-dir", required=True)
+    p.add_argument("--action", required=True, choices=("init", "set", "check", "render"))
+    p.add_argument("--threshold", type=int, default=3, help="失败数达到多少条才触发分流")
+    p.add_argument("--date", default=None, help="分流日期（默认今天）")
+    p.add_argument("--force", action="store_true", help="init 时丢弃已有分流结论")
+    p.add_argument("--case", default=None, help="要定性的用例 ID")
+    p.add_argument("--class", dest="class", default=None,
+                   choices=("A", "B1", "B2", "C", "D", "U"), help="分流类别")
+    p.add_argument("--evidence-level", default="", help="运行证据分级 E3/E4（A 类必需）")
+    p.add_argument("--evidence-source", default="", help="证据出处：接口名/截图场景/日志")
+    p.add_argument("--basis", default="", help="B1/B2 依据：commit、需求章节或用例/脚本")
+    p.add_argument("--retest", default="", help="C 类原样重跑次数与结果")
+    p.add_argument("--note", default="", help="补充说明（U/D 必填）")
+    p.add_argument("--s-review", default="", help="S 聚簇复核结论（A 类必需）")
+    p.add_argument("--g-signal", default="", help="G 全局扫描信号")
+    p.add_argument("--disposition", default="", help="处置：转缺陷/改用例/升级/豁免")
+    p.add_argument("--defect", default="", help="已登记缺陷或工单号")
+    p.add_argument("--strict", action="store_true", help="check 时把未定性 U 也算失败")
+    p.set_defaults(func=cmd_triage)
 
     p = sub.add_parser("metrics", help="聚合运行包质量与效率指标")
     p.add_argument("--root", default="runs")

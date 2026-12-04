@@ -22,9 +22,10 @@ description: >-
 
 ## 标准运行包（standard/deep）
 
-- 标准功能测和深度专项测先用 `qa_case.py init` 建立 `manifest.json/contract.json/coverage.json/evidence/index.json/defects.json`，结束时用 `qa_case.py audit --strict`。
-- 每条 `R-xx` 用 `qa_case.py oracle` 写判定依据，产品口径用 `qa_case.py decision` 留痕；收尾必须用 `qa_case.py gaps --strict` 检查未执行、阻塞、失败、待确认和过期证据。
+- 标准/深度测先 `qa_case.py init` 建运行包（manifest/contract/coverage/evidence/defects.json），结束跑 `audit --strict`。
+- 每条 `R-xx` 用 `oracle` 写判定依据、`decision` 留产品口径；收尾 `gaps --strict` 查未执行/阻塞/失败/待确认/过期证据。
 - 判定走 `qa_action`；API/SQL 专用判断在 coverage 中显式写 `oracle_mode=api/db`，不要伪造 UI 判定。
+- 失败 ≥3 条先 `qa_case.py triage init` 分流（A/B1/B2/C/D/U）；缺陷准入只认 E3/E4 运行证据，U 未定性不算通过。
 - 最终报告只由 `qa_case.py report --run-dir <run-dir>` 生成；报告和缺陷统一读结构化运行包。
 - 详细文件职责和判定纪律见 [references/run-package.md](references/run-package.md)。
 
@@ -60,7 +61,7 @@ description: >-
 1. **复用固化脚本**：登录/导航用 `qa_skill_common`（`login_for_page`/`goto`），侦察用 `recon-generic/recon_page.py`，造数用 `bbt_osd_setup.py`，提缺陷用 `ones_submit_defects.py`；确有缺口才扩展，不写平行替代。
 2. **一次会话跑完**：一个持久会话 + 一次登录 + 一个 runner；runner 内部分批/可 `--resume`，禁止一条用例一次 `exec`，不按用例反复起浏览器/登录。
 3. **等待优先级**：接口/响应绑定等待 > 条件等待 > 固定 sleep（仅 ≤500ms 渲染余量/首次侦察兜底）。
-4. **失败分级**：接口 5xx/超时 = 环境观察，跳过不重试；页面明确报错 = 业务失败，重试 ≤1 次后进缺陷清单。**校验被拦截（有 toast/内联错误）= 已处理业务拦截，记「通过/已拦截」≠ 失败**。
+4. **失败分级**：接口 5xx/超时 = 环境观察，跳过不重试；页面明确报错 = 业务失败，重试 ≤1 次后进缺陷清单。**校验被拦截（有 toast/内联错误）= 已处理业务拦截，记「通过/已拦截」≠ 失败**。同一批失败 ≥3 条先 `triage init` 分流，不逐条试错。
 5. **侦察纪律**：同一页面侦察 ≤2 次；固化必须含**直达 URL**，入口一律 `goto(直达URL)` 不重走菜单；goto 后被重定向说明前置没做（未解锁/未选站），先补前置。
 
 ### C. 停顿边界（只在这些情况才停下问用户）
