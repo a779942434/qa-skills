@@ -175,7 +175,7 @@ def parse_defects_json(json_path):
             "实际结果": rec.get("actual", ""),
             "复现率": rec.get("reproducibility", ""),
             "证据": " ".join(str(x) for x in evidence_files),
-            "需求引用": ", ".join(str(x) for x in (rec.get("requirement_refs") or [])),
+            "需求引用": rec.get("requirement_ref_text") or ", ".join(str(x) for x in (rec.get("requirement_refs") or [])),
             "分类": rec.get("classification", ""),
             "置信度": rec.get("confidence", ""),
             "复现方式": rec.get("reproduction_method", ""),
