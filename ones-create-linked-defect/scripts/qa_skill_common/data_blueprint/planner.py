@@ -16,7 +16,7 @@ from .naming import make_plan_id
 from .review import render_review
 from .schema import load_blueprint, resolve_inputs, validate_blueprint_dict
 from .store import PlanStore
-from .templating import evaluate_when, flatten_mapping, resolve_preview
+from .templating import evaluate_when, flatten_mapping, has_template, resolve_preview
 
 TARGET_BLUEPRINT_STATUS = ("published",)
 
@@ -270,6 +270,7 @@ class Planner:
                     continue
                 child_with_preview, unresolved = resolve_preview(
                     step.get("with") or {}, local_context)
+                unresolved = bool(unresolved or has_template(child_with_preview))
                 try:
                     child_inputs = resolve_inputs(
                         child, child_with_preview, self.plan_id, allow_unresolved=True)
@@ -294,6 +295,7 @@ class Planner:
                 self._walk(child, child_inputs, snapshots, prefix=path)
                 continue
             spec, unresolved = resolve_preview(step.get("with") or {}, local_context)
+            unresolved = bool(unresolved or has_template(spec))
             self._preview_capability(step, path, spec, unresolved, local_context, bp)
         return
 

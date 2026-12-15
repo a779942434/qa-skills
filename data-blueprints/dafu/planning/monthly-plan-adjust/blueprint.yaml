@@ -1,0 +1,98 @@
+id: dafu/planning/monthly-plan-adjust
+title: 大富调整已有分单和月度工序计划时间
+domain: planning
+kind: blueprint
+version: 1
+status: published
+logic: dafu
+logic_label: dafu
+owner: planning
+reviewers: [qa-core]
+reviewed_by: qa-core
+reviewed_at: "2026-12-15"
+tags: [dafu, monthly-plan, adjust]
+description: 对已存在且未预排的大富分单调整分单时间、作业计划数量或月度工序理论开工/完工时间；显式执行且需人工复核，不创建新分单。
+when_to_use:
+  - 已有分单因时间窗口或数量不足需要整体调整，且尚未生成日计划时。
+when_not_to_use:
+  - 新造分单请用 dafu/planning/monthly-plan；已预排计划需先撤销日计划。
+review_required: true
+inputs:
+  monthly_plan.sub_order_no:
+    type: string
+    required: true
+    description: 要调整的已有分单号。
+  monthly_plan.apply_defaults:
+    type: boolean
+    default: false
+    description: 是否把统一数量/错峰时间窗口应用到全部工序计划。
+  monthly_plan.default_quantity:
+    type: number
+    default: 0
+    description: 统一作业计划数量；0 表示不改数量。
+  monthly_plan.window_start:
+    type: any
+    default: ""
+    description: 统一理论开工起点。
+  monthly_plan.stagger_days:
+    type: integer
+    default: 1
+    description: 相邻工序理论开工时间错开天数。
+  monthly_plan.duration_days:
+    type: integer
+    default: 3
+    description: 每道工序理论时间窗口持续天数。
+  monthly_plan.start_time:
+    type: any
+    default: ""
+    description: 调整后的分单开工时间；留空不改。
+  monthly_plan.end_time:
+    type: any
+    default: ""
+    description: 调整后的分单完工时间；留空不改。
+  monthly_plan.quantity:
+    type: number
+    default: 0
+    description: 调整后的分单数量；0 表示不改。
+  monthly_plan.procedures:
+    type: array
+    default: []
+    description: 逐工序覆盖数组，每项含 procedure 或 procedure_sort，以及 quantity、theory_start_time、theory_finish_time。
+steps:
+  - id: adjust
+    capability: monthly_plan.adjust
+    operation: transition
+    review_required: true
+    description: 调整已有大富分单和月度工序计划；若存在已预排日计划则阻断，避免产生时间不一致。
+    with:
+      sub_order_no: "{{ inputs.monthly_plan.sub_order_no }}"
+      quantity: "{{ inputs.monthly_plan.quantity }}"
+      start_time: "{{ inputs.monthly_plan.start_time }}"
+      end_time: "{{ inputs.monthly_plan.end_time }}"
+      apply_defaults: "{{ inputs.monthly_plan.apply_defaults }}"
+      default_quantity: "{{ inputs.monthly_plan.default_quantity }}"
+      window_start: "{{ inputs.monthly_plan.window_start }}"
+      stagger_days: "{{ inputs.monthly_plan.stagger_days }}"
+      duration_days: "{{ inputs.monthly_plan.duration_days }}"
+      procedures: "{{ inputs.monthly_plan.procedures }}"
+verify:
+  - path: adjust.sub_order_no
+    op: eq
+    value: "{{ inputs.monthly_plan.sub_order_no }}"
+outputs:
+  sub_order_id: "{{ adjust.sub_order_id }}"
+  sub_order_no: "{{ adjust.sub_order_no }}"
+  monthly_plan_ids: "{{ adjust.monthly_plan_ids }}"
+  monthly_plans: "{{ adjust.monthly_plans }}"
+examples:
+  - monthly_plan:
+      sub_order_no: QA-DAFU-20261215-01
+      apply_defaults: true
+      default_quantity: 1000
+      window_start: "2027-02-01 08:00:00"
+      stagger_days: 1
+      duration_days: 5
+      start_time: "2027-02-01 08:00:00"
+      end_time: "2027-03-05 17:00:00"
+      quantity: 1000
+      procedures: []

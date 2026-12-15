@@ -1,0 +1,115 @@
+id: dafu/master-data/process-route
+title: 大富造工艺路线与工序明细
+domain: master-data
+kind: blueprint
+version: 1
+status: published
+logic: dafu
+logic_label: dafu
+owner: master-data
+reviewers: [qa-core]
+reviewed_by: qa-core
+reviewed_at: "2026-12-15"
+tags: [dafu, process-route, procedure, same-device, same-sort]
+description: 在大富产品下按指定路线名创建或复用工艺路线及明细；支持复用/新建工序、自制/外协、地点组织、同顺序标识 sameSortNum 与同设备标识 extension.extension01=Y，按需审核路线。
+when_to_use:
+  - 需要为大富产品建立可拆分成月度工序计划的工艺路线时。
+when_not_to_use:
+  - 只需要改产品、BOM 或月度计划，不需要路线明细时。
+review_required: true
+inputs:
+  route.name:
+    type: string
+    required: true
+    description: 用户指定并需人工复核的工艺路线名称。
+  route.product:
+    type: string
+    required: true
+    description: 所属产品的 ID、编码或名称。
+  route.procedures:
+    type: array
+    required: true
+    description: 工序明细数组；每项支持 use_existing 或 create，并可选 produce_type、locations、same_sort_num、same_device 等。
+  route.locations:
+    type: array
+    default: []
+    description: 路线明细默认地点组织名称/编码/ID 列表；单项可用 locations 覆盖。
+  route.require_approved:
+    type: boolean
+    default: true
+    description: 是否在创建/复用路线后执行大富路线审核。
+  route.enabled:
+    type: boolean
+    default: true
+    description: 工艺路线是否启用。
+  route.allow_extra_details:
+    type: boolean
+    default: false
+    description: 是否允许已有路线包含列表外的工序；默认不允许，防止选错路线。
+  route.start_time:
+    type: any
+    default: ""
+    description: 路线开始时间（毫秒时间戳或 YYYY-MM-DD HH:MM:SS）；留空使用 profile 默认或长期窗口。
+  route.end_time:
+    type: any
+    default: ""
+    description: 路线结束时间；留空使用 profile 默认或长期窗口。
+steps:
+  - id: route
+    capability: process_route.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: update_owned
+    review_required: true
+    description: 确保大富工艺路线、工序明细、地点、生产类型和工序组标识与输入一致。
+    with:
+      name: "{{ inputs.route.name }}"
+      product: "{{ inputs.route.product }}"
+      procedures: "{{ inputs.route.procedures }}"
+      locations: "{{ inputs.route.locations }}"
+      enabled: "{{ inputs.route.enabled }}"
+      allow_extra_details: "{{ inputs.route.allow_extra_details }}"
+      start_time: "{{ inputs.route.start_time }}"
+      end_time: "{{ inputs.route.end_time }}"
+  - id: approve
+    capability: process_route.approve
+    operation: transition
+    depends_on: [route]
+    when: "{{ inputs.route.require_approved }}"
+    review_required: true
+    description: 大富路线审核；审核通过后才能稳定拆分工序计划。
+    with:
+      route: "{{ route }}"
+verify:
+  - path: route.name
+    op: eq
+    value: "{{ inputs.route.name }}"
+outputs:
+  id: "{{ route.id }}"
+  name: "{{ route.name }}"
+  product_id: "{{ route.product_id }}"
+  audit: "{{ route.audit }}"
+  details: "{{ route.details }}"
+  procedure_ids: "{{ route.procedure_ids }}"
+examples:
+  - route:
+      name: 大富测试工艺路线
+      product: 大富测试产品
+      procedures:
+        - use_existing: CNC1
+          produce_type: 自制
+          locations: [TEST-1130021|1地点车间1]
+          same_device: true
+          same_sort_num: 1
+        - create:
+            name: DAFU-标准工序2
+          produce_type: 外协
+          locations: [TEST-1130021|1地点车间1]
+          same_device: true
+          same_sort_num: 1
+      locations: []
+      require_approved: true
+      enabled: true
+      allow_extra_details: false
+      start_time: ""
+      end_time: ""

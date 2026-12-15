@@ -1,0 +1,75 @@
+id: dafu/planning/resource-pre-schedule-run
+title: 大富执行异步资源预排并收集结果
+domain: planning
+kind: blueprint
+version: 1
+status: published
+logic: dafu
+logic_label: dafu
+owner: planning
+reviewers: [qa-core]
+reviewed_by: qa-core
+reviewed_at: "2026-12-15"
+tags: [dafu, resource-pre-schedule, async]
+description: 对指定月度工序计划提交大富异步资源预排，轮询 async/detail 至 finished 或超时，并回读排产明细与失败明细数量；用于验证异步链路而不是只造静态数据。
+when_to_use:
+  - 月度工序计划已准备完毕，需要触发大富异步资源预排并收集任务结果时。
+when_not_to_use:
+  - 只需要造前置数据、尚未确认要执行排产时。
+review_required: true
+inputs:
+  run.monthly_plan_ids:
+    type: array
+    default: []
+    description: 要提交的月度工序计划 ID 列表；为空时通过 run.sub_order 查询。
+  run.sub_order:
+    type: string
+    default: ""
+    description: 分单号；用于按分单取月度计划及回读排产明细/失败明细。
+  run.timeout_seconds:
+    type: number
+    default: 600
+    description: 轮询异步任务的最长等待秒数。
+  run.poll_interval_seconds:
+    type: number
+    default: 2
+    description: 轮询间隔秒数。
+  run.require_success:
+    type: boolean
+    default: false
+    description: true 时要求任务状态等于 3（成功）；false 时允许任务结束但业务失败。
+steps:
+  - id: run
+    capability: resource_pre_schedule.run
+    operation: transition
+    review_required: true
+    description: 提交异步资源预排并轮询到结束，输出任务状态、耗时和排产/失败明细统计。
+    with:
+      monthly_plan_ids: "{{ inputs.run.monthly_plan_ids }}"
+      sub_order: "{{ inputs.run.sub_order }}"
+      timeout_seconds: "{{ inputs.run.timeout_seconds }}"
+      poll_interval_seconds: "{{ inputs.run.poll_interval_seconds }}"
+      require_success: "{{ inputs.run.require_success }}"
+verify:
+  - path: run.finished
+    op: eq
+    value: true
+outputs:
+  task_id: "{{ run.task_id }}"
+  status: "{{ run.status }}"
+  status_name: "{{ run.status_name }}"
+  message: "{{ run.message }}"
+  fail_message: "{{ run.fail_message }}"
+  elapsed_ms: "{{ run.elapsed_ms }}"
+  monthly_plan_count: "{{ run.monthly_plan_count }}"
+  detail_count: "{{ run.detail_count }}"
+  failure_count: "{{ run.failure_count }}"
+  details: "{{ run.details }}"
+  failures: "{{ run.failures }}"
+examples:
+  - run:
+      monthly_plan_ids: ["123", "456"]
+      sub_order: QA-DAFU-20261215-01
+      timeout_seconds: 600
+      poll_interval_seconds: 2
+      require_success: false

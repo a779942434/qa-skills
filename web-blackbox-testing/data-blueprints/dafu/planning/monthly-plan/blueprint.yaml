@@ -1,0 +1,138 @@
+id: dafu/planning/monthly-plan
+title: 大富造月度工序计划（复制种子分单并拆分）
+domain: planning
+kind: blueprint
+version: 1
+status: published
+logic: dafu
+logic_label: dafu
+owner: planning
+reviewers: [qa-core]
+reviewed_by: qa-core
+reviewed_at: "2026-12-15"
+tags: [dafu, monthly-plan, sub-order, split]
+description: 在大富按分单号创建分单并拆分月度工序计划；支持复制现有种子分单或从产品/路线直接创建，按工序设置作业计划数量与理论开工/完工时间，供资源预排使用。按当前大富拆分规则，生产类型=外协的路线明细不生成月度工序计划。
+when_to_use:
+  - 需要从 0 准备一个可资源预排的大富分单及其月度工序计划时。
+when_not_to_use:
+  - 只想调整已有分单/月度计划时间时改用 dafu/planning/monthly-plan-adjust。
+review_required: true
+inputs:
+  monthly_plan.sub_order_no:
+    type: string
+    required: true
+    description: 新分单号；若已存在则按幂等规则复用，非本计划拥有且配置不同会阻断。
+  monthly_plan.quantity:
+    type: number
+    required: true
+    description: 分单数量；拆分后默认作为各工序作业计划数量。
+  monthly_plan.start_time:
+    type: any
+    required: true
+    description: 分单开工时间（毫秒或 YYYY-MM-DD HH:MM:SS）。
+  monthly_plan.end_time:
+    type: any
+    required: true
+    description: 分单完工时间。
+  monthly_plan.seed_sub_order:
+    type: string
+    default: ""
+    description: 复制来源分单号（大富常用）；为空时使用 product/route/location 直接创建。
+  monthly_plan.product:
+    type: string
+    default: ""
+    description: 产品 ID/编码/名称；直接创建或覆盖种子时需要。
+  monthly_plan.route:
+    type: string
+    default: ""
+    description: 工艺路线 ID/名称；直接创建或覆盖种子时需要。
+  monthly_plan.location:
+    type: string
+    default: ""
+    description: 地点组织 ID/名称；直接创建时需要，或从 profile.config.defaults.location 读取。
+  monthly_plan.production_order:
+    type: string
+    default: ""
+    description: 生产订单号；留空沿用种子分单或与分单号一致。
+  monthly_plan.split:
+    type: boolean
+    default: true
+    description: 是否调用拆分工序计划生成月度工序计划；默认 true。
+  monthly_plan.apply_defaults:
+    type: boolean
+    default: false
+    description: 是否把统一数量/错峰时间窗口应用到全部工序计划。
+  monthly_plan.default_quantity:
+    type: number
+    default: 0
+    description: 统一作业计划数量；0 表示保留拆分默认数量。
+  monthly_plan.window_start:
+    type: any
+    default: ""
+    description: 统一理论开工起点；apply_defaults=true 时按工序顺序错峰。
+  monthly_plan.stagger_days:
+    type: integer
+    default: 1
+    description: 相邻工序理论开工时间错开天数。
+  monthly_plan.duration_days:
+    type: integer
+    default: 3
+    description: 每道工序理论时间窗口持续天数。
+  monthly_plan.procedures:
+    type: array
+    default: []
+    description: 可选的逐工序覆盖数组，每项含 procedure 或 procedure_sort，以及 quantity、theory_start_time、theory_finish_time。
+steps:
+  - id: monthly_plan
+    capability: monthly_plan.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: update_owned
+    review_required: true
+    description: 创建/复用分单，拆分出月度工序计划，并写入数量与时间窗口。
+    with:
+      sub_order_no: "{{ inputs.monthly_plan.sub_order_no }}"
+      quantity: "{{ inputs.monthly_plan.quantity }}"
+      start_time: "{{ inputs.monthly_plan.start_time }}"
+      end_time: "{{ inputs.monthly_plan.end_time }}"
+      seed_sub_order: "{{ inputs.monthly_plan.seed_sub_order }}"
+      product: "{{ inputs.monthly_plan.product }}"
+      route: "{{ inputs.monthly_plan.route }}"
+      location: "{{ inputs.monthly_plan.location }}"
+      production_order: "{{ inputs.monthly_plan.production_order }}"
+      split: "{{ inputs.monthly_plan.split }}"
+      apply_defaults: "{{ inputs.monthly_plan.apply_defaults }}"
+      default_quantity: "{{ inputs.monthly_plan.default_quantity }}"
+      window_start: "{{ inputs.monthly_plan.window_start }}"
+      stagger_days: "{{ inputs.monthly_plan.stagger_days }}"
+      duration_days: "{{ inputs.monthly_plan.duration_days }}"
+      procedures: "{{ inputs.monthly_plan.procedures }}"
+verify:
+  - path: monthly_plan.sub_order_no
+    op: eq
+    value: "{{ inputs.monthly_plan.sub_order_no }}"
+outputs:
+  sub_order_id: "{{ monthly_plan.sub_order_id }}"
+  sub_order_no: "{{ monthly_plan.sub_order_no }}"
+  product_id: "{{ monthly_plan.product_id }}"
+  route_id: "{{ monthly_plan.route_id }}"
+  monthly_plan_ids: "{{ monthly_plan.monthly_plan_ids }}"
+  monthly_plans: "{{ monthly_plan.monthly_plans }}"
+examples:
+  - monthly_plan:
+      sub_order_no: QA-DAFU-20261215-01
+      quantity: 1000
+      start_time: "2027-01-01 08:00:00"
+      end_time: "2027-01-25 17:00:00"
+      seed_sub_order: 302-2610000002
+      product: ""
+      route: ""
+      location: ""
+      production_order: ""
+      split: true
+      apply_defaults: true
+      default_quantity: 500
+      window_start: "2027-01-01 08:00:00"
+      stagger_days: 1
+      duration_days: 3
+      procedures: []

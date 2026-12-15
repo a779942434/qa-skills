@@ -1,0 +1,88 @@
+id: dafu/master-data/product
+title: 大富造产品
+domain: master-data
+kind: blueprint
+version: 1
+status: published
+logic: dafu
+logic_label: dafu
+owner: master-data
+reviewers: [qa-core]
+reviewed_by: qa-core
+reviewed_at: "2026-12-15"
+tags: [dafu, product, master-data]
+description: 在大富环境按指定名称创建或复用产品；自动解析产品系列与计量单位，保留大富产品扩展字段，不跨环境复用。
+when_to_use:
+  - 需要在大富环境准备一个可继续维护工艺路线、BOM 或月度计划的产品时。
+when_not_to_use:
+  - 只想查询产品，或当前环境不是 dafu 造数逻辑时。
+inputs:
+  product.name:
+    type: string
+    required: true
+    description: 用户指定的产品名称。
+  product.code:
+    type: string
+    default: ""
+    description: 产品编号；留空时同名产品直接复用，新建时自动生成；显式传入时按编码比对。
+  product.series:
+    type: string
+    default: ""
+    description: 产品系列名称、编码或 ID；留空使用 profile.config.defaults.product_series。
+  product.unit:
+    type: string
+    default: ""
+    description: 计量单位名称、编码或 ID；留空使用 profile.config.defaults.unit 或唯一启用单位。
+  product.enabled:
+    type: boolean
+    default: true
+    description: 创建后是否启用。
+  product.chart_code:
+    type: string
+    default: ""
+    description: 产品图号（DF 扩展用）。
+  product.product_standard:
+    type: string
+    default: ""
+    description: 产品规格。
+  product.extension:
+    type: object
+    default: {}
+    description: 产品扩展字段，例如 productVersion、materialGrade 等。
+steps:
+  - id: product
+    capability: product.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: block
+    description: 在大富产品信息定义中按名称/编号确保产品存在，比对系列、单位和启用状态。
+    with:
+      name: "{{ inputs.product.name }}"
+      code: "{{ inputs.product.code }}"
+      series: "{{ inputs.product.series }}"
+      unit: "{{ inputs.product.unit }}"
+      enabled: "{{ inputs.product.enabled }}"
+      chart_code: "{{ inputs.product.chart_code }}"
+      product_standard: "{{ inputs.product.product_standard }}"
+      extension: "{{ inputs.product.extension }}"
+verify:
+  - path: product.name
+    op: eq
+    value: "{{ inputs.product.name }}"
+outputs:
+  id: "{{ product.id }}"
+  name: "{{ product.name }}"
+  code: "{{ product.code }}"
+  series_id: "{{ product.series_id }}"
+  unit_id: "{{ product.unit_id }}"
+  enabled: "{{ product.enabled }}"
+examples:
+  - product:
+      name: 大富测试产品
+      code: ""
+      series: TEST-1130021|1产品系列1
+      unit: 个、台、块
+      enabled: true
+      chart_code: ""
+      product_standard: 测试规格
+      extension: {}

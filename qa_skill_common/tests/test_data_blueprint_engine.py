@@ -96,7 +96,7 @@ class EngineTest(unittest.TestCase):
         self.assertIn("造数逻辑", "\n".join(ctx.exception.errors))
 
         with self.assertRaises(BlueprintValidationError) as ctx2:
-            create_plan("master-data/product", {"product.name": "逻辑测试"},
+            create_plan("scenarios/routable-product", {},
                         logic="dafu", adapter=self.adapter, catalog_root=CATALOG,
                         store_dir=self.store_dir)
         self.assertIn("没有蓝图", "\n".join(ctx2.exception.errors))
@@ -112,7 +112,7 @@ class EngineTest(unittest.TestCase):
             root = Path(tmp) / "data-blueprints"
             shutil.copytree(CATALOG, root)
             dafu_dir = root / "dafu/master-data/product"
-            dafu_dir.mkdir(parents=True)
+            dafu_dir.mkdir(parents=True, exist_ok=True)
             raw = yaml.safe_load((CATALOG / "standard/master-data/product/blueprint.yaml").read_text(encoding="utf-8"))
             raw["id"] = "dafu/master-data/product"
             raw["domain"] = "master-data"

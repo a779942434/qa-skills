@@ -78,7 +78,7 @@ class CatalogContractTest(unittest.TestCase):
             ).read_text(encoding="utf-8"))
             for logic in ("dafu", "aolian"):
                 target = root / logic / "master-data/product"
-                target.mkdir(parents=True)
+                target.mkdir(parents=True, exist_ok=True)
                 bp = copy.deepcopy(base)
                 bp["id"] = "{}/master-data/product".format(logic)
                 bp["logic"] = logic

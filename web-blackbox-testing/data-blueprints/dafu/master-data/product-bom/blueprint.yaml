@@ -1,0 +1,58 @@
+id: dafu/master-data/product-bom
+title: 大富维护产品 BOM
+domain: master-data
+kind: blueprint
+version: 1
+status: published
+logic: dafu
+logic_label: dafu
+owner: master-data
+reviewers: [qa-core]
+reviewed_by: qa-core
+reviewed_at: "2026-12-15"
+tags: [dafu, product-bom, bom]
+description: 在大富产品 BOM 定义中按产品维护子件、母件产出量、子件消耗量与损耗率；可按需追加缺失项或严格替换。
+when_to_use:
+  - 大富产品已存在，需要维护产品级子件以支持齐套性和资源预排时。
+when_not_to_use:
+  - 需要按工序维护工艺 BOM 时改用 dafu/master-data/process-bom。
+review_required: true
+inputs:
+  product_bom.product:
+    type: string
+    required: true
+    description: 产品 ID、编码或名称。
+  product_bom.items:
+    type: array
+    required: true
+    description: BOM 明细；每项含 component_ref、quantity，可选 product_qty、loss_rate、enabled。
+  product_bom.replace:
+    type: boolean
+    default: false
+    description: false 追加/确保指定物料；true 要求 BOM 只保留指定物料并删除多余项（仅对本计划拥有的数据允许）。
+steps:
+  - id: product_bom
+    capability: product_bom.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: update_owned
+    review_required: true
+    description: 校验并维护大富产品 BOM，冲突时不静默覆盖。
+    with:
+      product: "{{ inputs.product_bom.product }}"
+      items: "{{ inputs.product_bom.items }}"
+      replace: "{{ inputs.product_bom.replace }}"
+outputs:
+  product_id: "{{ product_bom.product_id }}"
+  items: "{{ product_bom.items }}"
+  rows: "{{ product_bom.rows }}"
+examples:
+  - product_bom:
+      product: 大富测试产品
+      items:
+        - component_ref: TEST-1130021|1产品信息管料2
+          quantity: 2
+          product_qty: 1
+          loss_rate: 0
+          enabled: true
+      replace: false

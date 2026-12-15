@@ -1,0 +1,152 @@
+id: dafu/master-data/resource-config
+title: 大富维护资源预排关联关系
+domain: master-data
+kind: blueprint
+version: 1
+status: published
+logic: dafu
+logic_label: dafu
+owner: master-data
+reviewers: [qa-core]
+reviewed_by: qa-core
+reviewed_at: "2026-12-15"
+tags: [dafu, resource, standard-beat, product-device-constraint, device]
+description: 按工序维护大富资源预排前置：标准节拍、工序周期及合格率、设备池、站点设备关系、设备可用工序、产品设备工序约束（1~2 台设备且支持多工序共用设备）。设备选择只来源于产品设备工序约束关系。
+when_to_use:
+  - 工艺路线已审核，需要为一工序一设备、一工序两设备或多工序共用设备准备可预排数据时。
+when_not_to_use:
+  - 只想查设备或在其他环境复用 dafu 逻辑时。
+review_required: true
+inputs:
+  resource.product:
+    type: string
+    required: true
+    description: 产品 ID、编码或名称。
+  resource.route:
+    type: string
+    required: true
+    description: 工艺路线 ID、名称或对象。
+  resource.procedures:
+    type: array
+    required: true
+    description: 工序资源数组；每项含 procedure、standard_beat_seconds、pass_rate、lead_time_hours、devices。devices 每项含 code/id（也可用稳定 name，并按 profile.device_code_prefix 自动生成编码）、device_sort，可选 type、location、station、create、reuse_only。
+  resource.product_series:
+    type: string
+    default: ""
+    description: 产品系列 ID；留空从产品自动读取。
+  resource.default_device_type:
+    type: string
+    default: ""
+    description: 创建设备时默认设备分类（名称、编码或 ID）。
+  resource.default_location:
+    type: string
+    default: ""
+    description: 创建设备时默认地点组织。
+  resource.default_station:
+    type: string
+    default: ""
+    description: 设备默认站点。
+  resource.default_standard_beat_seconds:
+    type: number
+    default: 300
+    description: 未单独指定时的标准节拍（秒/件）；生产型常见 300 以上，压测可设 1。
+  resource.standard_beat_mode:
+    type: string
+    default: device_type
+    enum: [device_type, device, both, none]
+    description: 标准节拍维护维度；device_type 使用通用设备(-1)+设备分类，device 逐设备，both 两者都建，none 不建。
+  resource.include_standard_beats:
+    type: boolean
+    default: true
+    description: 是否维护标准节拍；故意造“未维护标准节拍”失败场景时设 false。
+  resource.include_period_pass:
+    type: boolean
+    default: true
+    description: 是否维护工序周期及合格率约束。
+  resource.create_missing_devices:
+    type: boolean
+    default: true
+    description: 设备不存在时是否允许自动创建设备。
+  resource.disable_extra_constraints:
+    type: boolean
+    default: true
+    description: 是否停用同一产品同工序下不在本轮映射中的额外有效设备约束；默认 true，保证设备候选受控。
+  resource.replace_available_procedures:
+    type: boolean
+    default: false
+    description: 设备已有可用工序关系时，false 追加、true 精确替换。
+  resource.check_route_membership:
+    type: boolean
+    default: true
+    description: 是否校验资源工序都在路线中。
+steps:
+  - id: resource
+    capability: resource_config.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: update_owned
+    review_required: true
+    description: 补齐大富资源预排所需的设备、站点、可用工序、标准节拍、周期合格率和产品设备工序约束。
+    with:
+      product: "{{ inputs.resource.product }}"
+      route: "{{ inputs.resource.route }}"
+      procedures: "{{ inputs.resource.procedures }}"
+      product_series: "{{ inputs.resource.product_series }}"
+      default_device_type: "{{ inputs.resource.default_device_type }}"
+      default_location: "{{ inputs.resource.default_location }}"
+      default_station: "{{ inputs.resource.default_station }}"
+      default_standard_beat_seconds: "{{ inputs.resource.default_standard_beat_seconds }}"
+      standard_beat_mode: "{{ inputs.resource.standard_beat_mode }}"
+      include_standard_beats: "{{ inputs.resource.include_standard_beats }}"
+      include_period_pass: "{{ inputs.resource.include_period_pass }}"
+      create_missing_devices: "{{ inputs.resource.create_missing_devices }}"
+      disable_extra_constraints: "{{ inputs.resource.disable_extra_constraints }}"
+      replace_available_procedures: "{{ inputs.resource.replace_available_procedures }}"
+      check_route_membership: "{{ inputs.resource.check_route_membership }}"
+outputs:
+  id: "{{ resource.id }}"
+  product_id: "{{ resource.product_id }}"
+  route_id: "{{ resource.route_id }}"
+  devices: "{{ resource.devices }}"
+  constraints: "{{ resource.constraints }}"
+  standard_beats: "{{ resource.standard_beats }}"
+  period_pass: "{{ resource.period_pass }}"
+examples:
+  - resource:
+      product: 大富测试产品
+      route: 大富测试工艺路线
+      procedures:
+        - procedure: CNC1
+          standard_beat_seconds: 360
+          pass_rate: 1.0
+          lead_time_hours: 0
+          devices:
+            - code: TEST-SB-8880901
+              name: DAFU-设备1
+              device_sort: 1
+              type: TEST-1130021|1设备分类1
+              location: TEST-1130021|1地点车间1
+        - procedure: DAFU-标准工序2
+          standard_beat_seconds: 300
+          pass_rate: 1.0
+          lead_time_hours: 0
+          devices:
+            - code: TEST-SB-8880901
+              device_sort: 1
+            - code: TEST-SB-8880902
+              name: DAFU-设备2
+              device_sort: 2
+              type: TEST-1130021|1设备分类1
+              location: TEST-1130021|1地点车间1
+      product_series: ""
+      default_device_type: TEST-1130021|1设备分类1
+      default_location: TEST-1130021|1地点车间1
+      default_station: ""
+      default_standard_beat_seconds: 300
+      standard_beat_mode: device_type
+      include_standard_beats: true
+      include_period_pass: true
+      create_missing_devices: true
+      disable_extra_constraints: true
+      replace_available_procedures: false
+      check_route_membership: true

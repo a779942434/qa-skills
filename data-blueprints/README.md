@@ -104,6 +104,12 @@ python scripts/qa_data.py capture <plan-id> --confirm \
 
 导出的文件保持 `status: draft`，不自动覆盖仓库或变为已发布；补上领域 README、示例并通过审核后再改 `published`。
 
+
+## 已固化的环境专属逻辑
+
+- `dafu/`：已固化大富资源预排常用全链路（产品 → 工艺路线/工序 → 产品/工艺 BOM → 设备、标准节拍与产品设备工序约束 → 分单/月度工序计划 → 可选异步资源预排）。入口蓝图：`dafu/scenarios/resource-pre-schedule-ready`，详见 [dafu/README.md](dafu/README.md)。
+- `aolian/`：当前仅预留目录结构，尚无已发布蓝图。
+
 ## 新增蓝图规范
 
 1. 目录路径即蓝图 ID：`data-blueprints/<logic>/<domain>/<blueprint>/blueprint.yaml`。

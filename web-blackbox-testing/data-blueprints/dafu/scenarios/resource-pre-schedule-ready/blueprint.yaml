@@ -1,0 +1,439 @@
+id: dafu/scenarios/resource-pre-schedule-ready
+title: 大富资源预排全链路造数
+domain: scenarios
+kind: scenario
+version: 1
+status: published
+logic: dafu
+logic_label: dafu
+owner: qa-core
+reviewers: [qa-core]
+reviewed_by: qa-core
+reviewed_at: "2026-12-15"
+tags: [dafu, scenario, resource-pre-schedule, monthly-plan]
+description: 一次准备大富资源预排常用链路：产品→工艺路线/工序（支持外协与工序组标识）→产品BOM/工艺BOM→资源关联（标准节拍、周期合格率、设备、站点、可用工序、产品设备工序约束）→月度工序计划；可选执行异步资源预排。
+when_to_use:
+  - 需要在 dafu 环境从 0 或按指定名称生成一套可资源预排的数据，或复现无设备/无节拍/时间窗不足等场景时。
+when_not_to_use:
+  - 只想复用现有分单调时间用 dafu/planning/monthly-plan-adjust；只想造产品/路线等单项时用对应 master-data 蓝图。
+review_required: true
+inputs:
+  product.name:
+    type: string
+    required: true
+    description: 产品名称。
+  product.code:
+    type: string
+    default: ""
+    description: 产品编号；留空时同名产品复用、新建时自动生成；显式传入时按编码比对。
+  product.series:
+    type: string
+    default: ""
+    description: 产品系列；小范围测试可在 profile.config.defaults.product_series 配置。
+  product.unit:
+    type: string
+    default: ""
+    description: 计量单位。
+  product.enabled:
+    type: boolean
+    default: true
+    description: 产品启用状态。
+  product.chart_code:
+    type: string
+    default: ""
+    description: 产品图号。
+  product.product_standard:
+    type: string
+    default: ""
+    description: 产品规格。
+  product.extension:
+    type: object
+    default: {}
+    description: 产品扩展字段。
+  route.name:
+    type: string
+    required: true
+    description: 工艺路线名称（需人工复核）。
+  route.procedures:
+    type: array
+    required: true
+    description: 路线工序列表；use_existing/create，支持 produce_type、locations、same_sort_num、same_device。
+  route.locations:
+    type: array
+    default: []
+    description: 路线明细默认地点组织。
+  route.require_approved:
+    type: boolean
+    default: true
+    description: 是否审核路线。
+  route.enabled:
+    type: boolean
+    default: true
+    description: 路线是否启用。
+  route.allow_extra_details:
+    type: boolean
+    default: false
+    description: 是否允许路线有列表外工序。
+  route.start_time:
+    type: any
+    default: ""
+    description: 路线有效开始时间。
+  route.end_time:
+    type: any
+    default: ""
+    description: 路线有效结束时间。
+  include.product_bom:
+    type: boolean
+    default: false
+    description: 是否同时维护产品 BOM。
+  product_bom.items:
+    type: array
+    default: []
+    description: 产品 BOM 明细。
+  include.process_bom:
+    type: boolean
+    default: false
+    description: 是否同时维护工艺 BOM。
+  process_bom.items:
+    type: array
+    default: []
+    description: 工艺 BOM 明细。
+  resource.procedures:
+    type: array
+    required: true
+    description: 每道工序的标准节拍、周期合格率与设备候选；每工序 1~2 台设备，可多工序共用设备。
+  resource.product_series:
+    type: string
+    default: ""
+    description: 产品系列 ID；留空从产品读取。
+  resource.default_device_type:
+    type: string
+    default: ""
+    description: 创建缺失设备的默认设备分类。
+  resource.default_location:
+    type: string
+    default: ""
+    description: 创建缺失设备的默认地点组织。
+  resource.default_station:
+    type: string
+    default: ""
+    description: 默认站点。
+  resource.default_standard_beat_seconds:
+    type: number
+    default: 300
+    description: 默认标准节拍（秒/件）；生产型常维护 300+，纯功能造数可设 1。
+  resource.standard_beat_mode:
+    type: string
+    default: device_type
+    enum: [device_type, device, both, none]
+    description: 标准节拍维度。
+  resource.include_standard_beats:
+    type: boolean
+    default: true
+    description: 是否造标准节拍；false 可造“未维护标准节拍”失败场景。
+  resource.include_period_pass:
+    type: boolean
+    default: true
+    description: 是否造工序周期及合格率。
+  resource.create_missing_devices:
+    type: boolean
+    default: true
+    description: 设备缺失时是否自动创建。
+  resource.disable_extra_constraints:
+    type: boolean
+    default: true
+    description: 是否停用同产品同工序额外约束，确保候选设备受控。
+  resource.replace_available_procedures:
+    type: boolean
+    default: false
+    description: 设备可用工序关系是否精确替换。
+  resource.check_route_membership:
+    type: boolean
+    default: true
+    description: 是否校验资源工序属于路线。
+  monthly_plan.sub_order_no:
+    type: string
+    required: true
+    description: 新分单号。
+  monthly_plan.quantity:
+    type: number
+    required: true
+    description: 分单数量/计划数量。
+  monthly_plan.start_time:
+    type: any
+    required: true
+    description: 分单开工时间。
+  monthly_plan.end_time:
+    type: any
+    required: true
+    description: 分单完工时间。
+  monthly_plan.seed_sub_order:
+    type: string
+    default: ""
+    description: 复制种子分单号；留空则从本场景的 product/route/location 直接创建。
+  monthly_plan.location:
+    type: string
+    default: ""
+    description: 分单地点组织；直接创建时需要。
+  monthly_plan.production_order:
+    type: string
+    default: ""
+    description: 生产订单号；留空默认同分单号。
+  monthly_plan.split:
+    type: boolean
+    default: true
+    description: 是否拆分工序计划。
+  monthly_plan.apply_defaults:
+    type: boolean
+    default: false
+    description: 是否统一设置各工序数量与错峰时间窗口。
+  monthly_plan.default_quantity:
+    type: number
+    default: 0
+    description: 统一作业计划数量；0 保留拆分默认数量。
+  monthly_plan.window_start:
+    type: any
+    default: ""
+    description: 统一理论开工起点。
+  monthly_plan.stagger_days:
+    type: integer
+    default: 1
+    description: 相邻工序错峰天数。
+  monthly_plan.duration_days:
+    type: integer
+    default: 3
+    description: 每道工序时间窗口天数。
+  monthly_plan.procedures:
+    type: array
+    default: []
+    description: 逐工序覆盖数量或时间。
+  execute.pre_schedule:
+    type: boolean
+    default: false
+    description: 是否在造数完成后立即执行异步资源预排。
+  execute.timeout_seconds:
+    type: number
+    default: 600
+    description: 异步任务最长等待秒数。
+  execute.poll_interval_seconds:
+    type: number
+    default: 2
+    description: 异步轮询间隔秒数。
+  execute.require_success:
+    type: boolean
+    default: false
+    description: true 时要求异步任务状态为成功(3)。
+steps:
+  - id: product
+    use: dafu/master-data/product
+    description: 准备大富产品。
+    with:
+      product.name: "{{ inputs.product.name }}"
+      product.code: "{{ inputs.product.code }}"
+      product.series: "{{ inputs.product.series }}"
+      product.unit: "{{ inputs.product.unit }}"
+      product.enabled: "{{ inputs.product.enabled }}"
+      product.chart_code: "{{ inputs.product.chart_code }}"
+      product.product_standard: "{{ inputs.product.product_standard }}"
+      product.extension: "{{ inputs.product.extension }}"
+  - id: route
+    use: dafu/master-data/process-route
+    depends_on: [product]
+    description: 准备工艺路线、工序明细和工序组标识，并按需审核。
+    with:
+      route.name: "{{ inputs.route.name }}"
+      route.product: "{{ product.id }}"
+      route.procedures: "{{ inputs.route.procedures }}"
+      route.locations: "{{ inputs.route.locations }}"
+      route.require_approved: "{{ inputs.route.require_approved }}"
+      route.enabled: "{{ inputs.route.enabled }}"
+      route.allow_extra_details: "{{ inputs.route.allow_extra_details }}"
+      route.start_time: "{{ inputs.route.start_time }}"
+      route.end_time: "{{ inputs.route.end_time }}"
+  - id: product_bom
+    use: dafu/master-data/product-bom
+    depends_on: [product]
+    when: "{{ inputs.include.product_bom }}"
+    description: 可选：维护产品 BOM。
+    with:
+      product_bom.product: "{{ product.id }}"
+      product_bom.items: "{{ inputs.product_bom.items }}"
+      product_bom.replace: false
+  - id: process_bom
+    use: dafu/master-data/process-bom
+    depends_on: [route]
+    when: "{{ inputs.include.process_bom }}"
+    description: 可选：维护工艺 BOM。
+    with:
+      process_bom.product: "{{ product.id }}"
+      process_bom.route: "{{ route.id }}"
+      process_bom.items: "{{ inputs.process_bom.items }}"
+      process_bom.replace: false
+  - id: resource
+    use: dafu/master-data/resource-config
+    depends_on: [route]
+    description: 补齐标准节拍、周期合格率、设备池与产品设备工序约束。
+    with:
+      resource.product: "{{ product.id }}"
+      resource.route: "{{ route.id }}"
+      resource.procedures: "{{ inputs.resource.procedures }}"
+      resource.product_series: "{{ inputs.resource.product_series }}"
+      resource.default_device_type: "{{ inputs.resource.default_device_type }}"
+      resource.default_location: "{{ inputs.resource.default_location }}"
+      resource.default_station: "{{ inputs.resource.default_station }}"
+      resource.default_standard_beat_seconds: "{{ inputs.resource.default_standard_beat_seconds }}"
+      resource.standard_beat_mode: "{{ inputs.resource.standard_beat_mode }}"
+      resource.include_standard_beats: "{{ inputs.resource.include_standard_beats }}"
+      resource.include_period_pass: "{{ inputs.resource.include_period_pass }}"
+      resource.create_missing_devices: "{{ inputs.resource.create_missing_devices }}"
+      resource.disable_extra_constraints: "{{ inputs.resource.disable_extra_constraints }}"
+      resource.replace_available_procedures: "{{ inputs.resource.replace_available_procedures }}"
+      resource.check_route_membership: "{{ inputs.resource.check_route_membership }}"
+  - id: monthly_plan
+    use: dafu/planning/monthly-plan
+    depends_on: [route, resource]
+    description: 创建分单、拆分月度工序计划并设置数量/时间窗口。
+    with:
+      monthly_plan.sub_order_no: "{{ inputs.monthly_plan.sub_order_no }}"
+      monthly_plan.quantity: "{{ inputs.monthly_plan.quantity }}"
+      monthly_plan.start_time: "{{ inputs.monthly_plan.start_time }}"
+      monthly_plan.end_time: "{{ inputs.monthly_plan.end_time }}"
+      monthly_plan.seed_sub_order: "{{ inputs.monthly_plan.seed_sub_order }}"
+      monthly_plan.product: "{{ product.id }}"
+      monthly_plan.route: "{{ route.id }}"
+      monthly_plan.location: "{{ inputs.monthly_plan.location }}"
+      monthly_plan.production_order: "{{ inputs.monthly_plan.production_order }}"
+      monthly_plan.split: "{{ inputs.monthly_plan.split }}"
+      monthly_plan.apply_defaults: "{{ inputs.monthly_plan.apply_defaults }}"
+      monthly_plan.default_quantity: "{{ inputs.monthly_plan.default_quantity }}"
+      monthly_plan.window_start: "{{ inputs.monthly_plan.window_start }}"
+      monthly_plan.stagger_days: "{{ inputs.monthly_plan.stagger_days }}"
+      monthly_plan.duration_days: "{{ inputs.monthly_plan.duration_days }}"
+      monthly_plan.procedures: "{{ inputs.monthly_plan.procedures }}"
+  - id: pre_schedule
+    use: dafu/planning/resource-pre-schedule-run
+    depends_on: [monthly_plan]
+    when: "{{ inputs.execute.pre_schedule }}"
+    description: 可选：执行大富异步资源预排并收集结果。
+    with:
+      run.monthly_plan_ids: "{{ monthly_plan.monthly_plan_ids }}"
+      run.sub_order: "{{ inputs.monthly_plan.sub_order_no }}"
+      run.timeout_seconds: "{{ inputs.execute.timeout_seconds }}"
+      run.poll_interval_seconds: "{{ inputs.execute.poll_interval_seconds }}"
+      run.require_success: "{{ inputs.execute.require_success }}"
+verify:
+  - path: product.name
+    op: eq
+    value: "{{ inputs.product.name }}"
+  - path: route.name
+    op: eq
+    value: "{{ inputs.route.name }}"
+  - path: monthly_plan.sub_order_no
+    op: eq
+    value: "{{ inputs.monthly_plan.sub_order_no }}"
+outputs:
+  product_id: "{{ product.id }}"
+  route_id: "{{ route.id }}"
+  resource_id: "{{ resource.id }}"
+  sub_order_id: "{{ monthly_plan.sub_order_id }}"
+  sub_order_no: "{{ monthly_plan.sub_order_no }}"
+  monthly_plan_ids: "{{ monthly_plan.monthly_plan_ids }}"
+  pre_schedule_task_id: "{{ pre_schedule.task_id }}"
+examples:
+  - product:
+      name: 大富全链路测试产品
+      code: ""
+      series: TEST-1130021|1产品系列1
+      unit: 个、台、块
+      enabled: true
+      chart_code: ""
+      product_standard: 测试规格
+      extension: {}
+    route:
+      name: 大富全链路工艺路线
+      procedures:
+        - use_existing: CNC1
+          produce_type: 自制
+          locations: [TEST-1130021|1地点车间1]
+          same_device: true
+          same_sort_num: 1
+        - create:
+            name: DAFU-标准工序2
+          produce_type: 外协
+          locations: [TEST-1130021|1地点车间1]
+          same_device: true
+          same_sort_num: 1
+      locations: []
+      require_approved: true
+      enabled: true
+      allow_extra_details: false
+      start_time: ""
+      end_time: ""
+    include:
+      product_bom: true
+      process_bom: true
+    product_bom:
+      items:
+        - component_ref: TEST-1130021|1产品信息管料2
+          quantity: 2
+    process_bom:
+      items:
+        - component_ref: TEST-1130021|1产品信息管料2
+          quantity: 1
+          procedure_ref: DAFU-标准工序2
+    resource:
+      procedures:
+        - procedure: CNC1
+          standard_beat_seconds: 360
+          pass_rate: 1.0
+          lead_time_hours: 0
+          devices:
+            - code: TEST-SB-8880901
+              name: DAFU-设备1
+              device_sort: 1
+              type: TEST-1130021|1设备分类1
+              location: TEST-1130021|1地点车间1
+        - procedure: DAFU-标准工序2
+          standard_beat_seconds: 300
+          pass_rate: 1.0
+          lead_time_hours: 0
+          devices:
+            - code: TEST-SB-8880901
+              device_sort: 1
+            - code: TEST-SB-8880902
+              name: DAFU-设备2
+              device_sort: 2
+              type: TEST-1130021|1设备分类1
+              location: TEST-1130021|1地点车间1
+      product_series: ""
+      default_device_type: TEST-1130021|1设备分类1
+      default_location: TEST-1130021|1地点车间1
+      default_station: ""
+      default_standard_beat_seconds: 300
+      standard_beat_mode: device_type
+      include_standard_beats: true
+      include_period_pass: true
+      create_missing_devices: true
+      disable_extra_constraints: true
+      replace_available_procedures: false
+      check_route_membership: true
+    monthly_plan:
+      sub_order_no: QA-DAFU-20261215-01
+      quantity: 1000
+      start_time: "2027-01-01 08:00:00"
+      end_time: "2027-01-25 17:00:00"
+      seed_sub_order: ""
+      location: TEST-1130021|1地点车间1
+      production_order: ""
+      split: true
+      apply_defaults: true
+      default_quantity: 1000
+      window_start: "2027-01-01 08:00:00"
+      stagger_days: 1
+      duration_days: 3
+      procedures: []
+    execute:
+      pre_schedule: false
+      timeout_seconds: 600
+      poll_interval_seconds: 2
+      require_success: false

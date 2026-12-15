@@ -379,10 +379,14 @@ def resolve_inputs(blueprint: dict, supplied: dict | None, plan_id: str,
             errors.append("缺少必填输入: {}".format(key))
             continue
         if value is not None:
+            declared_type = decl.get("type", "any")
+            if declared_type == "string" and isinstance(value, (int, float)) and not isinstance(value, bool):
+                # 兼容 CLI 把纯数字 ID/编码解析成数字；ID 作为字符串输入时保持原值。
+                value = str(value)
             unresolved = isinstance(value, str) and "{{" in value and allow_unresolved
-            if not unresolved and not _check_type(value, decl.get("type", "any")):
+            if not unresolved and not _check_type(value, declared_type):
                 errors.append("输入 {} 类型应为 {}，实际为 {}".format(
-                    key, decl.get("type"), type(value).__name__))
+                    key, declared_type, type(value).__name__))
             if decl.get("enum") and value not in decl["enum"] and not unresolved:
                 errors.append("输入 {} 不在允许值中: {}".format(key, decl["enum"]))
         values[key] = value

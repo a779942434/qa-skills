@@ -1,0 +1,66 @@
+id: dafu/master-data/process-bom
+title: 大富维护工艺 BOM
+domain: master-data
+kind: blueprint
+version: 1
+status: published
+logic: dafu
+logic_label: dafu
+owner: master-data
+reviewers: [qa-core]
+reviewed_by: qa-core
+reviewed_at: "2026-12-15"
+tags: [dafu, process-bom, bom, procedure]
+description: 在大富工艺 BOM 定义中按产品、路线与工序维护物料消耗；物料必须归属到路线中的工序，用于齐套性与排产前置。
+when_to_use:
+  - 产品与工艺路线已存在，需要维护工序级物料消耗时。
+when_not_to_use:
+  - 只需要产品级 BOM，或工序尚未挂到路线时。
+review_required: true
+inputs:
+  process_bom.product:
+    type: string
+    required: true
+    description: 产品 ID、编码或名称。
+  process_bom.route:
+    type: string
+    required: true
+    description: 所属工艺路线 ID、名称或输出对象。
+  process_bom.items:
+    type: array
+    required: true
+    description: 工艺 BOM 明细；每项含 component_ref、quantity、procedure_ref，可选 product_qty、loss_rate、enabled。
+  process_bom.replace:
+    type: boolean
+    default: false
+    description: false 追加/确保指定物料；true 严格替换（仅对本计划拥有的数据允许）。
+steps:
+  - id: process_bom
+    capability: process_bom.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: update_owned
+    review_required: true
+    description: 校验工序属于路线并维护大富工艺 BOM，冲突时不静默覆盖。
+    with:
+      product: "{{ inputs.process_bom.product }}"
+      route: "{{ inputs.process_bom.route }}"
+      items: "{{ inputs.process_bom.items }}"
+      replace: "{{ inputs.process_bom.replace }}"
+outputs:
+  product_id: "{{ process_bom.product_id }}"
+  route_id: "{{ process_bom.route_id }}"
+  items: "{{ process_bom.items }}"
+  rows: "{{ process_bom.rows }}"
+examples:
+  - process_bom:
+      product: 大富测试产品
+      route: 大富测试工艺路线
+      items:
+        - component_ref: TEST-1130021|1产品信息管料2
+          quantity: 1
+          procedure_ref: CNC1
+          product_qty: 1
+          loss_rate: 0
+          enabled: true
+      replace: false

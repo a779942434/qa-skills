@@ -161,6 +161,27 @@ python scripts/qa_data.py capture <plan-id> \
 
 捕获内容包含：用户所用造数逻辑和显示名、环境 profile 名称/路径、输入、步骤 chain、执行动作、真实对象 ID 和验证结果；修改后的蓝图状态固定为 `draft`。导出后补齐该逻辑/领域的 `README.md`，执行 `python scripts/qa_data.py catalog --write/--check` 并人工审核后才可将 `status` 改为 `published`。环境专属逻辑不得被其他环境引用。
 
+## 环境专属示例：dafu 资源预排链路
+
+大富已固化资源预排常用链路，入口 `dafu/scenarios/resource-pre-schedule-ready`，由 `dafu/master-data/{product,procedure,process-route,product-bom,process-bom,resource-config}`、`dafu/planning/{monthly-plan,monthly-plan-adjust,resource-pre-schedule-run}` 组成。先确认用户选择 `dafu`，本机 profile 使用 `adapter: qa_skill_common.data_blueprint.adapters.dafu:DafuAdapter`，配置 `base_url`、`storage_state` 和产品系列/单位/设备分类/地点默认值；凭据不提交仓库。
+
+```bash
+python scripts/qa_data.py logics --env dafu-test
+python scripts/qa_data.py list --logic dafu
+python scripts/qa_data.py plan dafu/scenarios/resource-pre-schedule-ready \
+  --logic dafu --env dafu-test \
+  --param product.name="大富排产测试产品" \
+  --param route.name="大富排产测试路线" \
+  --param 'route.procedures=[{"use_existing":"CNC1","produce_type":"自制"},{"create":{"name":"DAFU-标准工序2"},"produce_type":"外协"}]' \
+  --param 'resource.procedures=[{"procedure":"CNC1","standard_beat_seconds":360,"devices":[{"code":"TEST-SB-8880901","device_sort":1}]}]' \
+  --param monthly_plan.sub_order_no="QA-DAFU-0001" \
+  --param monthly_plan.quantity=1000 \
+  --param monthly_plan.start_time="2027-01-01 08:00:00" \
+  --param monthly_plan.end_time="2027-01-25 17:00:00"
+```
+
+关键规则：`same_device` 对应 `extension.extension01="Y"`（同设备标识），`same_sort_num` 对应 `sameSortNum`（同顺序标识）；每工序 1~2 台设备、多工序可共用设备；设备候选只来自产品设备工序约束关系；标准节拍支持 300 秒/件以上（快速造数可用 1）；生产类型 `0/自制`、`1/外协`（新建拆分外协不入月度计划）；业务失败以剩余排产明细为准，异步任务状态未必为 4。`execute.pre_schedule=true` 可提交并轮询 `async/submit`、`async/detail`。夹具/模具/检具当前未维护不阻断。`apply` 后同样先复核，写入前确认；清理默认保留大富环境对象。详见 `data-blueprints/dafu/README.md`。
+
 ## 运行包接入
 
 ```bash

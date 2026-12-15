@@ -1,0 +1,61 @@
+id: dafu/master-data/procedure
+title: 大富造工序
+domain: master-data
+kind: blueprint
+version: 1
+status: published
+logic: dafu
+logic_label: dafu
+owner: master-data
+reviewers: [qa-core]
+reviewed_by: qa-core
+reviewed_at: "2026-12-15"
+tags: [dafu, procedure, master-data]
+description: 在大富工序定义中按用户指定名称创建或复用标准工序；工序可被后续工艺路线引用。
+when_to_use:
+  - 需要新建或确认一个大富标准工序，再挂到工艺路线时。
+when_not_to_use:
+  - 只想复用已有工序且路线蓝图已支持 use_existing 引用时。
+inputs:
+  procedure.name:
+    type: string
+    required: true
+    description: 用户指定的工序名称。
+  procedure.code:
+    type: string
+    default: ""
+    description: 工序编码；留空时由大富编码规则生成；填写时必须符合当前环境编码规则，不能使用任意前缀。
+  procedure.enabled:
+    type: boolean
+    default: true
+    description: 工序是否启用。
+  procedure.rework_ind:
+    type: integer
+    default: 0
+    description: 是否返工工序，0 否、1 是。
+steps:
+  - id: procedure
+    capability: procedure.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: block
+    description: 按名称或编码确保大富工序存在，校验启用状态。
+    with:
+      name: "{{ inputs.procedure.name }}"
+      code: "{{ inputs.procedure.code }}"
+      enabled: "{{ inputs.procedure.enabled }}"
+      rework_ind: "{{ inputs.procedure.rework_ind }}"
+verify:
+  - path: procedure.name
+    op: eq
+    value: "{{ inputs.procedure.name }}"
+outputs:
+  id: "{{ procedure.id }}"
+  name: "{{ procedure.name }}"
+  code: "{{ procedure.code }}"
+examples:
+  - procedure:
+      name: DAFU-标准工序2
+      code: ""
+      enabled: true
+      rework_ind: 0
