@@ -1,0 +1,117 @@
+id: hangcairz/planning/production-sub-order
+title: 航材造生产订单与生产订单分单
+domain: planning
+kind: blueprint
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, production-order, sub-order, planning]
+description: 准备生产订单（可选）和生产订单分单。分单承接产品、工艺路线、材料牌号、地点、数量与日期，是熔炼炉计划和后续订单/委外计划的共同上游。
+when_to_use:
+  - 需要为航材熔炼或后续排产创建一张新的可分单记录时。
+when_not_to_use:
+  - 已有可用分单，只需做合单或调整时；或只想造主数据时。
+review_required: true
+inputs:
+  sub_order.no:
+    type: string
+    default: ""
+    description: 生产订单分单号；留空按环境编码规则生成，填写时须全局唯一。
+  sub_order.product:
+    type: string
+    required: true
+    description: 产品 ID、编号或名称；必须是已启用产品。
+  sub_order.route:
+    type: string
+    default: ""
+    description: 工艺路线 ID、名称或引用；留空自动取已审核启用的主工艺路线。
+  sub_order.location:
+    type: string
+    default: ""
+    description: 地点组织名称/编码/ID；留空使用 profile.config.defaults.location。
+  sub_order.quantity:
+    type: number
+    required: true
+    description: 分单数量（航材按 kg，支持小数）。
+  sub_order.start_time:
+    type: any
+    required: true
+    description: 分单开工日期/时间（YYYY-MM-DD HH:MM:SS 或毫秒时间戳）。
+  sub_order.end_time:
+    type: any
+    required: true
+    description: 分单完工日期/时间，必须不早于开工日期。
+  sub_order.material_grade:
+    type: string
+    default: ""
+    description: 材料牌号；留空从产品 extension.materialGrade 读取，填写时必须与产品定义一致。
+  sub_order.production_order:
+    type: string
+    default: ""
+    description: 关联已有生产订单 ID/单号；留空且 create_production_order=true 时按 production_order_no 创建。
+  sub_order.production_order_no:
+    type: string
+    default: ""
+    description: 新生产订单号；留空时由适配器按规则生成或沿用分单号。
+  sub_order.create_production_order:
+    type: boolean
+    default: true
+    description: 是否确保生产订单存在；false 时要求 sub_order.production_order 已存在或直接创建分单。
+  sub_order.extension:
+    type: object
+    default: {}
+    description: 航材扩展字段，如 acceptanceStandard、customer、entrustNo、shipFactory、bomVersion、materialSource、planCompletionDate、remark 等。
+steps:
+  - id: sub_order
+    capability: production_sub_order.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: update_owned
+    review_required: true
+    description: 按需确保生产订单存在，并创建/复用生产订单分单，校验产品、路线、地点、数量、日期和材料牌号。
+    with:
+      "no": "{{ inputs.sub_order.no }}"
+      product: "{{ inputs.sub_order.product }}"
+      route: "{{ inputs.sub_order.route }}"
+      location: "{{ inputs.sub_order.location }}"
+      quantity: "{{ inputs.sub_order.quantity }}"
+      start_time: "{{ inputs.sub_order.start_time }}"
+      end_time: "{{ inputs.sub_order.end_time }}"
+      material_grade: "{{ inputs.sub_order.material_grade }}"
+      production_order: "{{ inputs.sub_order.production_order }}"
+      production_order_no: "{{ inputs.sub_order.production_order_no }}"
+      create_production_order: "{{ inputs.sub_order.create_production_order }}"
+      extension: "{{ inputs.sub_order.extension }}"
+verify:
+  - path: sub_order.sub_order_no
+    op: eq
+    value: "{{ inputs.sub_order.no }}"
+outputs:
+  production_order_id: "{{ sub_order.production_order_id }}"
+  production_order_no: "{{ sub_order.production_order_no }}"
+  sub_order_id: "{{ sub_order.sub_order_id }}"
+  sub_order_no: "{{ sub_order.sub_order_no }}"
+  product_id: "{{ sub_order.product_id }}"
+  route_id: "{{ sub_order.route_id }}"
+  quantity: "{{ sub_order.quantity }}"
+  material_grade: "{{ sub_order.material_grade }}"
+examples:
+  - sub_order:
+      "no": QA-HC-SUB-001
+      product: QA-HC-产品A
+      route: QA-HC-工艺路线
+      location: QA-HC-车间1
+      quantity: 100
+      start_time: "2027-01-02 08:00:00"
+      end_time: "2027-01-05 17:00:00"
+      material_grade: QA-HC-材料牌号A
+      production_order: ""
+      production_order_no: QA-HC-PO-001
+      create_production_order: true
+      extension: {}
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-12_航材熔铸-计划排产需求串联/航材熔铸-计划排产-功能全流程与配置交接.md

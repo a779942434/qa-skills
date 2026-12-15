@@ -9,6 +9,7 @@
 | `standard/` | 标准 | 与具体环境无关的通用造数逻辑，任何环境都可选择 |
 | `dafu/` | dafu | dafu 环境专属造数逻辑，不能在其他环境复用 |
 | `aolian/` | aolian | aolian 环境专属造数逻辑，不能在其他环境复用 |
+| `hangcairz/` | 航材 | 航材测试环境专属造数逻辑（航材熔铸一期计划排产），不能在其他环境复用 |
 | `_template/` | 模板 | 新增蓝图时复制 |
 
 每个逻辑目录内的业务域再按以下结构分类：
@@ -29,7 +30,7 @@
 
 在生成计划前，先询问用户：
 
-> 这次造数使用哪套逻辑：**标准（standard）**，还是当前环境专属逻辑 **dafu / aolian / 其他**？
+> 这次造数使用哪套逻辑：**标准（standard）**，还是当前环境专属逻辑 **dafu / aolian / hangcairz / 其他**？
 
 不能在没有用户选择时默认标准，也不能把 dafu/aolian 的逻辑复用到其他环境。
 
@@ -109,6 +110,7 @@ python scripts/qa_data.py capture <plan-id> --confirm \
 
 - `dafu/`：已固化大富资源预排常用全链路（产品 → 工艺路线/工序 → 产品/工艺 BOM → 设备、标准节拍与产品设备工序约束 → 分单/月度工序计划 → 可选异步资源预排）。入口蓝图：`dafu/scenarios/resource-pre-schedule-ready`，详见 [dafu/README.md](dafu/README.md)。
 - `aolian/`：当前仅预留目录结构，尚无已发布蓝图。
+- `hangcairz/`：已留档航材熔铸一期计划排产造数链路，覆盖产品/材料牌号、工序熔炼标识、设备、工艺路线、产品设备工序约束、坩埚台账、合金污染规则、洗炉产品定义、分单/合单/炉计划、炉批次、炉次及下游订单/委外计划。入口蓝图：`hangcairz/scenarios/full-chain`；最短链路：`hangcairz/scenarios/furnace-plan-ready`；当前蓝图仍为 `draft`，但已于 2026-12-15 在航材测试环境实跑验证通过；待绑定 `HangcairzAdapter` 后按引擎发布，详见 [hangcairz/README.md](hangcairz/README.md)。
 
 ## 新增蓝图规范
 

@@ -1,0 +1,73 @@
+id: hangcairz/master-data/alloy-contamination-rule
+title: 航材维护合金污染规则
+domain: master-data
+kind: blueprint
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, alloy-rule, wash, contamination, master-data]
+description: 在航材环境维护并审核合金污染规则。规则按“污染源牌号 + 目标牌号”匹配，污染源牌号允许留空表示通用规则；规则控制同一坩埚前后生产批次的洗炉判定、洗炉次数和优先级。
+when_to_use:
+  - 需要通过合金污染规则触发票次间洗炉，或需要为首炉场景准备“污染源留空 + 目标牌号”通用规则时。
+when_not_to_use:
+  - 只验证首炉洗护且不准备污染规则时（首炉洗护不依赖污染规则），或只造到熔炼炉计划时。
+review_required: true
+inputs:
+  alloy_rule.rules:
+    type: array
+    required: true
+    description: 规则数组；每项含 source_material_grade（可为空字符串）、target_material_grade（必填）、need_wash（是否洗炉）、wash_times（洗炉次数）、priority（当前接口支持 高/低，对应 0/1）、rule_description（最多 500 字）、enabled（当前接口不提供停用字段，需为 true）。source+target 为唯一维度。
+  alloy_rule.require_approved:
+    type: boolean
+    default: true
+    description: 创建/复用后是否执行规则审核。
+steps:
+  - id: rules
+    capability: alloy_contamination_rule.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: update_owned
+    review_required: true
+    description: 按污染源牌号+目标牌号确保规则存在，比对是否洗炉、洗炉次数、优先级、说明和启用状态。
+    with:
+      rules: "{{ inputs.alloy_rule.rules }}"
+  - id: approve
+    capability: alloy_contamination_rule.approve
+    operation: transition
+    depends_on: [rules]
+    when: "{{ inputs.alloy_rule.require_approved }}"
+    review_required: true
+    description: 审核合金污染规则；规则应审核后再用于洗炉判定。
+    with:
+      rule_ids: "{{ rules.ids }}"
+verify:
+  - path: rules.items
+    op: not_empty
+outputs:
+  rule_ids: "{{ rules.ids }}"
+  rules: "{{ rules.items }}"
+  audit_status: "{{ approve.status }}"
+examples:
+  - alloy_rule:
+      rules:
+        - source_material_grade: QA-HC-材料牌号A
+          target_material_grade: QA-HC-材料牌号B
+          need_wash: true
+          wash_times: 1
+          priority: 高
+          rule_description: QA-HC A→B 需要洗炉
+          enabled: true
+        - source_material_grade: QA-HC-材料牌号B
+          target_material_grade: QA-HC-材料牌号A
+          need_wash: true
+          wash_times: 1
+          priority: 高
+          rule_description: QA-HC B→A 需要洗炉
+          enabled: true
+      require_approved: true
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-12_航材熔铸-计划排产需求串联/航材熔铸-计划排产-功能全流程与配置交接.md

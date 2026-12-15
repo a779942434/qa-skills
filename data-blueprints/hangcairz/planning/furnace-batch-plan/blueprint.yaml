@@ -1,0 +1,72 @@
+id: hangcairz/planning/furnace-batch-plan
+title: 航材下推生成熔炼炉批次计划
+domain: planning
+kind: blueprint
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, furnace-batch, crucible, wash, planning]
+description: 把熔炼炉计划下推为熔炼炉批次计划。按每个分配行选择坩埚名称/编号、填写批次计划产量和开炉日期；系统校验剩余可推、顺序、容量/寿命；首次使用且首件洗炉=是时在此阶段生成首炉洗炉批次，批次间污染洗炉则在下一步炉次下推预检时返回并落地。
+when_to_use:
+  - 熔炼炉计划处于未下推或未全部下推，需要生成具体炉批次和洗炉批次时。
+when_not_to_use:
+  - 尚未生成熔炼炉计划，或坩埚台账/合金污染规则/洗炉产品定义未准备齐全时。
+review_required: true
+inputs:
+  batch_plan.furnace_plans:
+    type: array
+    required: true
+    description: 要下推的熔炼炉计划 ID、合单号或分单引用数组。
+  batch_plan.assignments:
+    type: array
+    required: true
+    description: 炉批次分配数组；每项含 furnace_plan（对应炉计划）、crucible_name（坩埚名称）、crucible_code（坩埚编号，留空且允许自动生成时新建 GG 明细）、quantity（批次计划产量）、start_date（开炉日期）、priority（可空）、remark（可空）。
+  batch_plan.auto_generate_crucible:
+    type: boolean
+    default: false
+    description: 当 crucible_code 为空时是否自动生成新的坩埚明细（记录样例 GG+6 位，生成后通常不可逆）。
+  batch_plan.respect_alloy_rule:
+    type: boolean
+    default: true
+    description: 是否按污染源/目标牌号规则生成或复用洗炉计划；正常造数保持 true。
+steps:
+  - id: batch_plan
+    capability: furnace_batch_plan.push
+    operation: ensure
+    mode: ensure
+    on_conflict: block
+    review_required: true
+    description: 执行熔炼炉计划下推，生成炉批次号（记录样例 LPC+6 位）；首炉洗护时同时生成洗炉批次；校验剩余可推、前置批次顺序和污染规则。
+    with:
+      furnace_plans: "{{ inputs.batch_plan.furnace_plans }}"
+      assignments: "{{ inputs.batch_plan.assignments }}"
+      auto_generate_crucible: "{{ inputs.batch_plan.auto_generate_crucible }}"
+      respect_alloy_rule: "{{ inputs.batch_plan.respect_alloy_rule }}"
+verify:
+  - path: batch_plan.batch_plan_ids
+    op: not_empty
+outputs:
+  batch_plan_ids: "{{ batch_plan.batch_plan_ids }}"
+  batch_nos: "{{ batch_plan.batch_nos }}"
+  wash_plan_ids: "{{ batch_plan.wash_plan_ids }}"
+  crucible_codes: "{{ batch_plan.crucible_codes }}"
+  statuses: "{{ batch_plan.statuses }}"
+examples:
+  - batch_plan:
+      furnace_plans: [QA-HC-FP-001]
+      assignments:
+        - furnace_plan: QA-HC-FP-001
+          crucible_name: QA-HC-坩埚A
+          crucible_code: ""
+          quantity: 100
+          start_date: "2027-01-01 08:00:00"
+          priority: ""
+          remark: QA-HC 批次
+      auto_generate_crucible: true
+      respect_alloy_rule: true
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-15_航材定制-熔炼炉批次计划/测试报告.md

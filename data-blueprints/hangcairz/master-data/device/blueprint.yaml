@@ -1,0 +1,49 @@
+id: hangcairz/master-data/device
+title: 航材建设备台账
+domain: master-data
+kind: blueprint
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, device, location, master-data]
+description: 在航材环境批量创建或复用设备，维护设备唯一编码、现场编号、所属地点、设备分类和启用状态，作为工艺路线可生产设备、产品设备工序约束和坩埚设备页签的共同前置。
+when_to_use:
+  - 需要为航材产品路线、目标熔炼炉或坩埚台账准备设备时。
+when_not_to_use:
+  - 只需要查询已有设备时。
+inputs:
+  device.items:
+    type: array
+    required: true
+    description: 设备数组；每项含 name、code（唯一编码，可空）、worksite_code（现场编号）、location（地点组织，可空沿用 profile）、device_type（设备分类，可空沿用 profile）、enabled、available_procedures（可选，设备可用工序）。
+steps:
+  - id: devices
+    capability: device.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: block
+    description: 按设备唯一编码/名称确保设备存在，校验现场编号、所属地点、设备分类、启用状态及可用工序。
+    with:
+      items: "{{ inputs.device.items }}"
+verify:
+  - path: devices.items
+    op: not_empty
+outputs:
+  device_ids: "{{ devices.ids }}"
+  devices: "{{ devices.items }}"
+examples:
+  - device:
+      items:
+        - name: QA-HC-设备1
+          code: QA-HC-DEV-01
+          worksite_code: "9001001"
+          location: QA-HC-车间1
+          device_type: QA-HC-设备分类
+          enabled: true
+          available_procedures: [QA-HC-熔炼工序1, QA-HC-后工序2]
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-15_航材定制-熔炼炉批次计划/主数据造数指南-到熔炼炉计划.md

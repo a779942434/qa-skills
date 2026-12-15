@@ -1,0 +1,3 @@
+id: hangcairz
+label: 航材
+description: 航材测试环境专属造数逻辑（航材熔铸一期计划排产）；只能由 hangcairz 环境 profile 显式启用，不得在其他环境复用。

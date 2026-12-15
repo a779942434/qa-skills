@@ -1,0 +1,56 @@
+id: hangcairz/master-data/wash-product-definition
+title: 航材维护洗炉产品定义
+domain: master-data
+kind: blueprint
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, wash-product, wash, master-data]
+description: 为目标产品配置洗炉产品及优先级。生成洗炉计划时按目标产品带出优先级最高的洗炉产品，洗炉料类型和优先级参与校验。
+when_to_use:
+  - 需要让炉批次下推、首炉洗护或污染补洗带出洗炉产品时。
+when_not_to_use:
+  - 不需要洗炉，或洗炉产品本身尚未在产品信息定义中准备时。
+review_required: true
+inputs:
+  wash_def.target_product:
+    type: string
+    required: true
+    description: 目标产品 ID、编号或名称；应已存在且启用。
+  wash_def.items:
+    type: array
+    required: true
+    description: 洗炉产品子表数组；每项含 wash_product（已存在的洗炉料产品引用）、wash_type（通用洗炉料/专用洗炉料/料头重熔）、priority（整数，同一目标产品下不可重复）、enabled。
+steps:
+  - id: wash_def
+    capability: wash_product_definition.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: update_owned
+    review_required: true
+    description: 按目标产品确保洗炉产品定义，校验洗炉料产品存在、类型枚举和优先级唯一。
+    with:
+      target_product: "{{ inputs.wash_def.target_product }}"
+      items: "{{ inputs.wash_def.items }}"
+verify:
+  - path: wash_def.target_product_id
+    op: not_empty
+outputs:
+  id: "{{ wash_def.id }}"
+  target_product_id: "{{ wash_def.target_product_id }}"
+  wash_product_ids: "{{ wash_def.wash_product_ids }}"
+  items: "{{ wash_def.items }}"
+examples:
+  - wash_def:
+      target_product: QA-HC-产品A
+      items:
+        - wash_product: QA-HC-洗炉料C
+          wash_type: 专用洗炉料
+          priority: 1
+          enabled: true
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-12_航材熔铸-计划排产需求串联/航材熔铸-计划排产-功能全流程与配置交接.md

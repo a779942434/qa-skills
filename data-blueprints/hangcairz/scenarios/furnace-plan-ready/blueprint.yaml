@@ -1,0 +1,300 @@
+id: hangcairz/scenarios/furnace-plan-ready
+title: 航材熔炼炉计划全链路造数（主数据→分单→炉计划）
+domain: scenarios
+kind: scenario
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, scenario, furnace-plan, merge, generate, sub-order]
+description: 从零准备航材熔炼炉计划所需的最小完整链路：产品（材料牌号）→标准工序（熔炼标识）→设备→工艺路线（含可生产设备）→产品设备工序约束/标准节拍→生产订单分单→合单或生成炉计划。不包含坩埚台账、合金污染规则和洗炉产品定义。
+when_to_use:
+  - 需要从 0 准备一套能打开合单/生成炉计划弹窗并产生“熔炼炉计划”的数据时。
+  - 想复用已有多个分单做合单时，可把已有分单号加入 furnace_plan.sub_orders 并设置 mode=merge。
+when_not_to_use:
+  - 需要下推到炉批次/炉次或验证洗炉时，改用 hangcairz/scenarios/full-chain。
+review_required: true
+inputs:
+  product.name:
+    type: string
+    required: true
+    description: 产品名称。
+  product.code:
+    type: string
+    default: ""
+    description: 产品编号；留空自动生成/同名复用。
+  product.series:
+    type: string
+    default: ""
+    description: 产品系列；留空使用 profile 默认。
+  product.unit:
+    type: string
+    default: kg
+    description: 产品计量单位。
+  product.enabled:
+    type: boolean
+    default: true
+    description: 产品是否启用。
+  product.material_grade:
+    type: string
+    required: true
+    description: 材料牌号，写入产品 extension.materialGrade。
+  procedure.items:
+    type: array
+    required: true
+    description: 标准工序数组；需至少 1 道 smelting_ind=true 的熔炼工序，每项含 name、smelting_ind 等。
+  device.items:
+    type: array
+    required: true
+    description: 设备数组；每项含 name、code、location、device_type、worksite_code 等。
+  route.name:
+    type: string
+    required: true
+    description: 主工艺路线名称。
+  route.is_main:
+    type: boolean
+    default: true
+    description: 是否主工艺路线。
+  route.enabled:
+    type: boolean
+    default: true
+    description: 路线是否启用。
+  route.require_approved:
+    type: boolean
+    default: true
+    description: 是否审核路线。
+  route.allow_extra_details:
+    type: boolean
+    default: false
+    description: 是否允许已有路线存在列表外工序。
+  route.locations:
+    type: array
+    default: []
+    description: 路线默认地点组织。
+  route.procedures:
+    type: array
+    required: true
+    description: 路线子表；每项含 procedure、produce_type（自制/外协）、smelting_ind、devices、sort 等。
+  resource.procedures:
+    type: array
+    required: true
+    description: 产品设备工序约束；每项含 procedure 与 devices（device、device_sort、standard_beat_seconds）。
+  resource.include_standard_beats:
+    type: boolean
+    default: true
+    description: 是否维护标准节拍。
+  resource.default_standard_beat_seconds:
+    type: number
+    default: 300
+    description: 默认标准节拍（秒/件）。
+  resource.disable_extra_constraints:
+    type: boolean
+    default: true
+    description: 是否停用额外旧约束。
+  sub_order.no:
+    type: string
+    required: true
+    description: 新分单号，必须全局唯一。
+  sub_order.location:
+    type: string
+    default: ""
+    description: 分单地点组织；留空沿用 profile 默认。
+  sub_order.quantity:
+    type: number
+    required: true
+    description: 分单数量（kg）。
+  sub_order.start_time:
+    type: any
+    required: true
+    description: 分单开工日期/时间。
+  sub_order.end_time:
+    type: any
+    required: true
+    description: 分单完工日期/时间。
+  sub_order.extension:
+    type: object
+    default: {}
+    description: 分单航材扩展字段。
+  furnace_plan.mode:
+    type: string
+    default: generate
+    enum: [merge, generate]
+    description: 合单或生成炉计划。
+  furnace_plan.sub_orders:
+    type: array
+    required: true
+    description: 参与的分单号/ID 数组。
+  furnace_plan.allocations:
+    type: array
+    required: true
+    description: 熔炼炉分配数组；含 sub_order、procedure、device、planned_quantity 等。
+steps:
+  - id: product
+    use: hangcairz/master-data/product
+    description: 准备带材料牌号的航材产品。
+    with:
+      product.name: "{{ inputs.product.name }}"
+      product.code: "{{ inputs.product.code }}"
+      product.series: "{{ inputs.product.series }}"
+      product.unit: "{{ inputs.product.unit }}"
+      product.enabled: "{{ inputs.product.enabled }}"
+      product.material_grade: "{{ inputs.product.material_grade }}"
+  - id: procedure
+    use: hangcairz/master-data/procedure
+    description: 准备标准工序并设置是否熔炼工序。
+    with:
+      procedure.items: "{{ inputs.procedure.items }}"
+  - id: device
+    use: hangcairz/master-data/device
+    description: 准备设备和所属地点。
+    with:
+      device.items: "{{ inputs.device.items }}"
+  - id: route
+    use: hangcairz/master-data/process-route
+    depends_on: [product, procedure, device]
+    description: 准备主工艺路线、工序顺序、自制/外协和可生产设备，并审核。
+    with:
+      route.name: "{{ inputs.route.name }}"
+      route.product: "{{ product.id }}"
+      route.is_main: "{{ inputs.route.is_main }}"
+      route.enabled: "{{ inputs.route.enabled }}"
+      route.require_approved: "{{ inputs.route.require_approved }}"
+      route.allow_extra_details: "{{ inputs.route.allow_extra_details }}"
+      route.locations: "{{ inputs.route.locations }}"
+      route.procedures: "{{ inputs.route.procedures }}"
+  - id: resource
+    use: hangcairz/master-data/product-device-procedure-constraint
+    depends_on: [route]
+    description: 准备产品设备工序约束与标准节拍，确保目标熔炼炉有候选。
+    with:
+      constraint.product: "{{ product.id }}"
+      constraint.procedures: "{{ inputs.resource.procedures }}"
+      constraint.include_standard_beats: "{{ inputs.resource.include_standard_beats }}"
+      constraint.default_standard_beat_seconds: "{{ inputs.resource.default_standard_beat_seconds }}"
+      constraint.disable_extra_constraints: "{{ inputs.resource.disable_extra_constraints }}"
+  - id: sub_order
+    use: hangcairz/planning/production-sub-order
+    depends_on: [route, resource]
+    description: 创建生产订单及分单，自动带出产品工艺路线和材料牌号。
+    with:
+      sub_order.no: "{{ inputs.sub_order.no }}"
+      sub_order.product: "{{ product.id }}"
+      sub_order.route: "{{ route.id }}"
+      sub_order.location: "{{ inputs.sub_order.location }}"
+      sub_order.quantity: "{{ inputs.sub_order.quantity }}"
+      sub_order.start_time: "{{ inputs.sub_order.start_time }}"
+      sub_order.end_time: "{{ inputs.sub_order.end_time }}"
+      sub_order.material_grade: "{{ product.material_grade }}"
+      sub_order.create_production_order: true
+      sub_order.extension: "{{ inputs.sub_order.extension }}"
+  - id: furnace_plan
+    use: hangcairz/planning/furnace-plan
+    depends_on: [sub_order, resource]
+    description: 合单或生成炉计划，生成未下推的熔炼炉计划。
+    with:
+      furnace_plan.mode: "{{ inputs.furnace_plan.mode }}"
+      furnace_plan.sub_orders: "{{ inputs.furnace_plan.sub_orders }}"
+      furnace_plan.allocations: "{{ inputs.furnace_plan.allocations }}"
+verify:
+  - path: product.name
+    op: eq
+    value: "{{ inputs.product.name }}"
+  - path: route.name
+    op: eq
+    value: "{{ inputs.route.name }}"
+  - path: sub_order.sub_order_no
+    op: eq
+    value: "{{ inputs.sub_order.no }}"
+outputs:
+  product_id: "{{ product.id }}"
+  procedure_ids: "{{ procedure.procedure_ids }}"
+  device_ids: "{{ device.device_ids }}"
+  route_id: "{{ route.id }}"
+  constraints: "{{ resource.constraints }}"
+  sub_order_id: "{{ sub_order.sub_order_id }}"
+  sub_order_no: "{{ sub_order.sub_order_no }}"
+  furnace_plan_ids: "{{ furnace_plan.furnace_plan_ids }}"
+  furnace_plan_status: "{{ furnace_plan.status }}"
+examples:
+  - product:
+      name: QA-HC-产品A
+      code: ""
+      series: QA-HC-产品系列
+      unit: kg
+      enabled: true
+      material_grade: QA-HC-材料牌号A
+    procedure:
+      items:
+        - name: QA-HC-熔炼工序1
+          code: ""
+          enabled: true
+          rework_ind: 0
+          smelting_ind: true
+        - name: QA-HC-后工序2
+          code: ""
+          enabled: true
+          rework_ind: 0
+          smelting_ind: false
+    device:
+      items:
+        - name: QA-HC-设备1
+          code: QA-HC-DEV-01
+          worksite_code: "9001001"
+          location: QA-HC-车间1
+          device_type: QA-HC-设备分类
+          enabled: true
+    route:
+      name: QA-HC-工艺路线
+      is_main: true
+      enabled: true
+      require_approved: true
+      allow_extra_details: false
+      locations: [QA-HC-车间1]
+      procedures:
+        - procedure: QA-HC-熔炼工序1
+          sort: 1
+          produce_type: 自制
+          smelting_ind: true
+          devices: [QA-HC-DEV-01]
+        - procedure: QA-HC-后工序2
+          sort: 2
+          produce_type: 自制
+          smelting_ind: false
+          devices: [QA-HC-DEV-01]
+    resource:
+      procedures:
+        - procedure: QA-HC-熔炼工序1
+          devices:
+            - device: QA-HC-DEV-01
+              device_sort: 1
+              standard_beat_seconds: 300
+        - procedure: QA-HC-后工序2
+          devices:
+            - device: QA-HC-DEV-01
+              device_sort: 1
+              standard_beat_seconds: 300
+      include_standard_beats: true
+      default_standard_beat_seconds: 300
+      disable_extra_constraints: true
+    sub_order:
+      "no": QA-HC-SUB-001
+      location: QA-HC-车间1
+      quantity: 100
+      start_time: "2027-01-02 08:00:00"
+      end_time: "2027-01-05 17:00:00"
+      extension: {}
+    furnace_plan:
+      mode: generate
+      sub_orders: [QA-HC-SUB-001]
+      allocations:
+        - sub_order: QA-HC-SUB-001
+          procedure: QA-HC-熔炼工序1
+          device: QA-HC-DEV-01
+          route: QA-HC-工艺路线
+          planned_quantity: 100
+          priority: 普通
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-15_航材定制-熔炼炉批次计划/主数据造数指南-到熔炼炉计划.md

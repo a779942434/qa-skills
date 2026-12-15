@@ -1,0 +1,522 @@
+id: hangcairz/scenarios/full-chain
+title: 航材完整造数链路（主数据→炉计划→炉批次→炉次→下游）
+domain: scenarios
+kind: scenario
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, scenario, furnace-batch, furnace-heat, wash, downstream]
+description: 航材单分单端到端造数：产品/工序/设备/工艺路线/产品设备工序约束→坩埚台账/合金污染规则/洗炉产品定义→生产订单分单→生成炉计划→下推炉批次（自动生成坩埚明细和洗炉计划）→下推炉次→审核→可选的订单计划/工序委外。
+when_to_use:
+  - 需要从 0 准备一套可演示/验证航材熔炼炉批次、洗炉、炉次审核和下游计划的完整数据时。
+when_not_to_use:
+  - 只造到熔炼炉计划时用 hangcairz/scenarios/furnace-plan-ready；验证多分单合单时用 hangcairz/planning/furnace-plan 单独准备多张分单。
+review_required: true
+inputs:
+  product.name:
+    type: string
+    required: true
+    description: 产品名称。
+  product.code:
+    type: string
+    default: ""
+    description: 产品编号；留空自动生成/同名复用。
+  product.series:
+    type: string
+    default: ""
+    description: 产品系列；留空使用 profile 默认。
+  product.unit:
+    type: string
+    default: kg
+    description: 产品计量单位。
+  product.enabled:
+    type: boolean
+    default: true
+    description: 产品是否启用。
+  product.material_grade:
+    type: string
+    required: true
+    description: 材料牌号，写入产品 extension.materialGrade。
+  procedure.items:
+    type: array
+    required: true
+    description: 标准工序数组；至少 1 道 smelting_ind=true 的熔炼工序，后工序可配为自制/外协。
+  device.items:
+    type: array
+    required: true
+    description: 设备数组；含 name、code、location、device_type、worksite_code。
+  route.name:
+    type: string
+    required: true
+    description: 主工艺路线名称。
+  route.is_main:
+    type: boolean
+    default: true
+    description: 是否主工艺路线。
+  route.enabled:
+    type: boolean
+    default: true
+    description: 路线是否启用。
+  route.require_approved:
+    type: boolean
+    default: true
+    description: 是否审核路线。
+  route.allow_extra_details:
+    type: boolean
+    default: false
+    description: 是否允许列表外工序。
+  route.locations:
+    type: array
+    default: []
+    description: 路线默认地点组织。
+  route.procedures:
+    type: array
+    required: true
+    description: 路线明细；含 procedure、produce_type（自制/外协）、smelting_ind、devices、sort。
+  resource.procedures:
+    type: array
+    required: true
+    description: 产品设备工序约束；含 procedure 与 devices（device、device_sort、standard_beat_seconds）。
+  resource.include_standard_beats:
+    type: boolean
+    default: true
+    description: 是否维护标准节拍。
+  resource.default_standard_beat_seconds:
+    type: number
+    default: 300
+    description: 默认标准节拍（秒/件）。
+  resource.disable_extra_constraints:
+    type: boolean
+    default: true
+    description: 是否停用额外旧约束。
+  crucible.name:
+    type: string
+    required: true
+    description: 坩埚名称。
+  crucible.name_no:
+    type: string
+    required: true
+    description: 坩埚名称编号（主表唯一）。
+  crucible.life:
+    type: integer
+    required: true
+    description: 设备埚次寿命（整数）。
+  crucible.enabled:
+    type: boolean
+    default: true
+    description: 坩埚模板是否启用。
+  crucible.remark:
+    type: string
+    default: ""
+    description: 坩埚台账备注。
+  crucible.procedures:
+    type: array
+    required: true
+    description: 可生产工序数组；应包含路线中的熔炼工序。
+  crucible.material_grades:
+    type: array
+    required: true
+    description: 可生产材料牌号数组；至少包含当前产品及待验证切换产品的材料牌号。
+  crucible.devices:
+    type: array
+    required: true
+    description: 可生产设备数组；每项含 device、capacity、replacement_time_hours、first_piece_wash。
+  alloy_rule.rules:
+    type: array
+    required: true
+    description: 合金污染规则数组；每项含 source_material_grade（可空）、target_material_grade、need_wash、wash_times、priority、rule_description、enabled。
+  alloy_rule.require_approved:
+    type: boolean
+    default: true
+    description: 是否审核合金污染规则。
+  wash_def.items:
+    type: array
+    required: true
+    description: 洗炉产品子表；每项含 wash_product（须为已存在洗炉料产品）、wash_type、priority、enabled。目标产品固定为本场景新建的产品。
+  sub_order.no:
+    type: string
+    required: true
+    description: 新分单号（全局唯一）。
+  sub_order.location:
+    type: string
+    default: ""
+    description: 分单地点组织；留空沿用 profile 默认。
+  sub_order.quantity:
+    type: number
+    required: true
+    description: 分单数量（kg）。
+  sub_order.start_time:
+    type: any
+    required: true
+    description: 分单开工日期/时间。
+  sub_order.end_time:
+    type: any
+    required: true
+    description: 分单完工日期/时间。
+  sub_order.extension:
+    type: object
+    default: {}
+    description: 航材扩展字段。
+  furnace_plan.allocations:
+    type: array
+    required: true
+    description: 熔炼炉分配数组；本场景为新分单生成炉计划，每项含 sub_order（与 sub_order.no 一致）、procedure、device、planned_quantity 等。
+  batch_plan.crucible_code:
+    type: string
+    default: ""
+    description: 已有坩埚明细编号；留空且 auto_generate_crucible=true 时自动生成 GG+6 位明细。
+  batch_plan.auto_generate_crucible:
+    type: boolean
+    default: true
+    description: 是否在无明细时自动生成坩埚明细（生成后通常不可逆）。
+  batch_plan.quantity:
+    type: number
+    required: true
+    description: 本次下推的炉批次计划产量；不得超过炉计划剩余可推产量。
+  batch_plan.start_date:
+    type: any
+    required: true
+    description: 炉批次开炉日期。
+  batch_plan.priority:
+    type: string
+    default: ""
+    description: 炉批次优先级（可空）。
+  batch_plan.remark:
+    type: string
+    default: ""
+    description: 炉批次备注。
+  heat_plan.audit:
+    type: boolean
+    default: true
+    description: 生成炉次后是否审核下发。
+  heat_plan.include_manual_wash:
+    type: boolean
+    default: false
+    description: 是否额外手工新增洗炉计划（常规自动洗炉由炉批次下推触发）。
+  heat_plan.manual_wash_items:
+    type: array
+    default: []
+    description: 手工洗炉项；每项含 target_heat_plan、wash_product、feed_kg、process_route。
+  downstream.include:
+    type: boolean
+    default: true
+    description: 是否继续处理后工序订单计划/工序委外。
+  downstream.include_order_plan:
+    type: boolean
+    default: true
+    description: 是否处理自制后工序订单计划。
+  downstream.include_outsourced_plan:
+    type: boolean
+    default: true
+    description: 是否处理外协后工序工序委外。
+  downstream.fill_dates:
+    type: boolean
+    default: false
+    description: 订单计划是否补开工/完工/排产日期。
+  downstream.start_time:
+    type: any
+    default: ""
+    description: 订单计划开工/排产日期。
+  downstream.end_time:
+    type: any
+    default: ""
+    description: 订单计划完工日期。
+  downstream.audit:
+    type: boolean
+    default: false
+    description: 是否批量审核订单计划。
+steps:
+  - id: product
+    use: hangcairz/master-data/product
+    description: 造带材料牌号的产品。
+    with:
+      product.name: "{{ inputs.product.name }}"
+      product.code: "{{ inputs.product.code }}"
+      product.series: "{{ inputs.product.series }}"
+      product.unit: "{{ inputs.product.unit }}"
+      product.enabled: "{{ inputs.product.enabled }}"
+      product.material_grade: "{{ inputs.product.material_grade }}"
+  - id: procedure
+    use: hangcairz/master-data/procedure
+    description: 造标准工序并设置熔炼标识。
+    with:
+      procedure.items: "{{ inputs.procedure.items }}"
+  - id: device
+    use: hangcairz/master-data/device
+    description: 造设备。
+    with:
+      device.items: "{{ inputs.device.items }}"
+  - id: route
+    use: hangcairz/master-data/process-route
+    depends_on: [product, procedure, device]
+    description: 造主工艺路线（自制/外协、可生产设备）并审核启用。
+    with:
+      route.name: "{{ inputs.route.name }}"
+      route.product: "{{ product.id }}"
+      route.is_main: "{{ inputs.route.is_main }}"
+      route.enabled: "{{ inputs.route.enabled }}"
+      route.require_approved: "{{ inputs.route.require_approved }}"
+      route.allow_extra_details: "{{ inputs.route.allow_extra_details }}"
+      route.locations: "{{ inputs.route.locations }}"
+      route.procedures: "{{ inputs.route.procedures }}"
+  - id: resource
+    use: hangcairz/master-data/product-device-procedure-constraint
+    depends_on: [route]
+    description: 维护产品设备工序约束与标准节拍。
+    with:
+      constraint.product: "{{ product.id }}"
+      constraint.procedures: "{{ inputs.resource.procedures }}"
+      constraint.include_standard_beats: "{{ inputs.resource.include_standard_beats }}"
+      constraint.default_standard_beat_seconds: "{{ inputs.resource.default_standard_beat_seconds }}"
+      constraint.disable_extra_constraints: "{{ inputs.resource.disable_extra_constraints }}"
+  - id: crucible
+    use: hangcairz/master-data/crucible-ledger
+    depends_on: [procedure, device, resource]
+    description: 维护坩埚台账主表和工序/材料牌号/设备页签。
+    with:
+      crucible.name: "{{ inputs.crucible.name }}"
+      crucible.name_no: "{{ inputs.crucible.name_no }}"
+      crucible.life: "{{ inputs.crucible.life }}"
+      crucible.enabled: "{{ inputs.crucible.enabled }}"
+      crucible.remark: "{{ inputs.crucible.remark }}"
+      crucible.procedures: "{{ inputs.crucible.procedures }}"
+      crucible.material_grades: "{{ inputs.crucible.material_grades }}"
+      crucible.devices: "{{ inputs.crucible.devices }}"
+  - id: alloy_rule
+    use: hangcairz/master-data/alloy-contamination-rule
+    depends_on: [product]
+    description: 维护并审核合金污染规则（含洗炉次数）。
+    with:
+      alloy_rule.rules: "{{ inputs.alloy_rule.rules }}"
+      alloy_rule.require_approved: "{{ inputs.alloy_rule.require_approved }}"
+  - id: wash_def
+    use: hangcairz/master-data/wash-product-definition
+    depends_on: [product]
+    description: 为本产品维护洗炉产品与优先级。
+    with:
+      wash_def.target_product: "{{ product.id }}"
+      wash_def.items: "{{ inputs.wash_def.items }}"
+  - id: sub_order
+    use: hangcairz/planning/production-sub-order
+    depends_on: [route, resource]
+    description: 创建生产订单和分单。
+    with:
+      sub_order.no: "{{ inputs.sub_order.no }}"
+      sub_order.product: "{{ product.id }}"
+      sub_order.route: "{{ route.id }}"
+      sub_order.location: "{{ inputs.sub_order.location }}"
+      sub_order.quantity: "{{ inputs.sub_order.quantity }}"
+      sub_order.start_time: "{{ inputs.sub_order.start_time }}"
+      sub_order.end_time: "{{ inputs.sub_order.end_time }}"
+      sub_order.material_grade: "{{ product.material_grade }}"
+      sub_order.create_production_order: true
+      sub_order.extension: "{{ inputs.sub_order.extension }}"
+  - id: furnace_plan
+    use: hangcairz/planning/furnace-plan
+    depends_on: [sub_order, resource]
+    description: 生成熔炼炉计划。
+    with:
+      furnace_plan.mode: generate
+      furnace_plan.sub_orders:
+        - "{{ sub_order.sub_order_no }}"
+      furnace_plan.allocations: "{{ inputs.furnace_plan.allocations }}"
+  - id: batch_plan
+    use: hangcairz/planning/furnace-batch-plan
+    depends_on: [furnace_plan, crucible, alloy_rule, wash_def]
+    description: 下推生成炉批次计划，自动生成/复用坩埚明细并按规则生成洗炉批次。
+    with:
+      batch_plan.furnace_plans: "{{ furnace_plan.furnace_plan_ids }}"
+      batch_plan.assignments:
+        - furnace_plan: "{{ furnace_plan.furnace_plan_ids[0] }}"
+          crucible_name: "{{ inputs.crucible.name }}"
+          crucible_code: "{{ inputs.batch_plan.crucible_code }}"
+          quantity: "{{ inputs.batch_plan.quantity }}"
+          start_date: "{{ inputs.batch_plan.start_date }}"
+          priority: "{{ inputs.batch_plan.priority }}"
+          remark: "{{ inputs.batch_plan.remark }}"
+      batch_plan.auto_generate_crucible: "{{ inputs.batch_plan.auto_generate_crucible }}"
+      batch_plan.respect_alloy_rule: true
+  - id: heat_plan
+    use: hangcairz/planning/furnace-heat-plan
+    depends_on: [batch_plan]
+    description: 下推生成炉次计划、可选新增洗炉并审核下发。
+    with:
+      heat_plan.batch_plans: "{{ batch_plan.batch_plan_ids }}"
+      heat_plan.audit: "{{ inputs.heat_plan.audit }}"
+      heat_plan.include_manual_wash: "{{ inputs.heat_plan.include_manual_wash }}"
+      heat_plan.manual_wash_items: "{{ inputs.heat_plan.manual_wash_items }}"
+  - id: downstream
+    use: hangcairz/planning/downstream-plan
+    depends_on: [heat_plan]
+    when: "{{ inputs.downstream.include }}"
+    description: 可选的炉次审核后订单计划/工序委外处理。
+    with:
+      downstream.heat_plans: "{{ heat_plan.heat_plan_ids }}"
+      downstream.include_order_plan: "{{ inputs.downstream.include_order_plan }}"
+      downstream.include_outsourced_plan: "{{ inputs.downstream.include_outsourced_plan }}"
+      downstream.fill_dates: "{{ inputs.downstream.fill_dates }}"
+      downstream.start_time: "{{ inputs.downstream.start_time }}"
+      downstream.end_time: "{{ inputs.downstream.end_time }}"
+      downstream.audit: "{{ inputs.downstream.audit }}"
+verify:
+  - path: product.name
+    op: eq
+    value: "{{ inputs.product.name }}"
+  - path: route.name
+    op: eq
+    value: "{{ inputs.route.name }}"
+  - path: sub_order.sub_order_no
+    op: eq
+    value: "{{ inputs.sub_order.no }}"
+outputs:
+  product_id: "{{ product.id }}"
+  route_id: "{{ route.id }}"
+  crucible_id: "{{ crucible.id }}"
+  sub_order_id: "{{ sub_order.sub_order_id }}"
+  sub_order_no: "{{ sub_order.sub_order_no }}"
+  furnace_plan_ids: "{{ furnace_plan.furnace_plan_ids }}"
+  batch_plan_ids: "{{ batch_plan.batch_plan_ids }}"
+  batch_nos: "{{ batch_plan.batch_nos }}"
+  wash_plan_ids: "{{ batch_plan.wash_plan_ids }}"
+  heat_plan_ids: "{{ heat_plan.heat_plan_ids }}"
+  heat_nos: "{{ heat_plan.heat_nos }}"
+  heat_audit_status: "{{ heat_plan.audit_status }}"
+  downstream_order_plan_ids: "{{ downstream.order_plan_ids }}"
+  downstream_outsourced_plan_ids: "{{ downstream.outsourced_plan_ids }}"
+examples:
+  - product:
+      name: QA-HC-产品A
+      code: ""
+      series: QA-HC-产品系列
+      unit: kg
+      enabled: true
+      material_grade: QA-HC-材料牌号A
+    procedure:
+      items:
+        - name: QA-HC-熔炼工序1
+          code: ""
+          enabled: true
+          rework_ind: 0
+          smelting_ind: true
+        - name: QA-HC-后工序2
+          code: ""
+          enabled: true
+          rework_ind: 0
+          smelting_ind: false
+    device:
+      items:
+        - name: QA-HC-设备1
+          code: QA-HC-DEV-01
+          worksite_code: "9001001"
+          location: QA-HC-车间1
+          device_type: QA-HC-设备分类
+          enabled: true
+    route:
+      name: QA-HC-工艺路线
+      is_main: true
+      enabled: true
+      require_approved: true
+      allow_extra_details: false
+      locations: [QA-HC-车间1]
+      procedures:
+        - procedure: QA-HC-熔炼工序1
+          sort: 1
+          produce_type: 自制
+          smelting_ind: true
+          devices: [QA-HC-DEV-01]
+        - procedure: QA-HC-后工序2
+          sort: 2
+          produce_type: 自制
+          smelting_ind: false
+          devices: [QA-HC-DEV-01]
+    resource:
+      procedures:
+        - procedure: QA-HC-熔炼工序1
+          devices:
+            - device: QA-HC-DEV-01
+              device_sort: 1
+              standard_beat_seconds: 300
+        - procedure: QA-HC-后工序2
+          devices:
+            - device: QA-HC-DEV-01
+              device_sort: 1
+              standard_beat_seconds: 300
+      include_standard_beats: true
+      default_standard_beat_seconds: 300
+      disable_extra_constraints: true
+    crucible:
+      name: QA-HC-坩埚A
+      name_no: QA-HC-CR-001
+      life: 20
+      enabled: true
+      remark: QA-HC 完整链路
+      procedures: [QA-HC-熔炼工序1]
+      material_grades: [QA-HC-材料牌号A, QA-HC-材料牌号B]
+      devices:
+        - device: QA-HC-DEV-01
+          capacity: 30
+          replacement_time_hours: 25
+          first_piece_wash: true
+    alloy_rule:
+      rules:
+        - source_material_grade: QA-HC-材料牌号A
+          target_material_grade: QA-HC-材料牌号B
+          need_wash: true
+          wash_times: 1
+          priority: 高
+          rule_description: QA-HC A→B 需要洗炉
+          enabled: true
+        - source_material_grade: QA-HC-材料牌号B
+          target_material_grade: QA-HC-材料牌号A
+          need_wash: true
+          wash_times: 1
+          priority: 高
+          rule_description: QA-HC B→A 需要洗炉
+          enabled: true
+      require_approved: true
+    wash_def:
+      items:
+        - wash_product: QA-HC-洗炉料C
+          wash_type: 专用洗炉料
+          priority: 1
+          enabled: true
+    sub_order:
+      "no": QA-HC-SUB-001
+      location: QA-HC-车间1
+      quantity: 100
+      start_time: "2027-01-02 08:00:00"
+      end_time: "2027-01-05 17:00:00"
+      extension: {}
+    furnace_plan:
+      allocations:
+        - sub_order: QA-HC-SUB-001
+          procedure: QA-HC-熔炼工序1
+          device: QA-HC-DEV-01
+          route: QA-HC-工艺路线
+          planned_quantity: 100
+          priority: 普通
+    batch_plan:
+      crucible_code: ""
+      auto_generate_crucible: true
+      quantity: 100
+      start_date: "2027-01-01 08:00:00"
+      priority: ""
+      remark: QA-HC 炉批次
+    heat_plan:
+      audit: true
+      include_manual_wash: false
+      manual_wash_items: []
+    downstream:
+      include: true
+      include_order_plan: true
+      include_outsourced_plan: true
+      fill_dates: true
+      start_time: "2027-01-02 08:00:00"
+      end_time: "2027-01-05 17:00:00"
+      audit: false
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-12_航材熔铸-计划排产需求串联/航材熔铸-计划排产-功能全流程与配置交接.md

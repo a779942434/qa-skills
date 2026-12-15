@@ -1,0 +1,118 @@
+id: hangcairz/master-data/process-route
+title: 航材造工艺路线与工序明细
+domain: master-data
+kind: blueprint
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, process-route, produce-type, smelting, master-data]
+description: 在航材产品下创建或复用工艺路线主表及明细；维护主工艺、启用状态、工序顺序、自制/外协、关联地点、可生产设备和熔炼工序标识，并按需审核路线。
+when_to_use:
+  - 需要为航材产品建立可被生产订单分单自动带出的主工艺路线时。
+when_not_to_use:
+  - 产品、工序或设备尚未准备，或只想变更单个工序定义时。
+review_required: true
+inputs:
+  route.name:
+    type: string
+    required: true
+    description: 工艺路线名称（需人工复核）。
+  route.product:
+    type: string
+    required: true
+    description: 所属产品 ID、编号或名称。
+  route.is_main:
+    type: boolean
+    default: true
+    description: 是否主工艺路线；同一产品仅允许 1 条主工艺。
+  route.enabled:
+    type: boolean
+    default: true
+    description: 路线是否启用。
+  route.require_approved:
+    type: boolean
+    default: true
+    description: 是否在创建/复用后执行路线审核。
+  route.allow_extra_details:
+    type: boolean
+    default: false
+    description: 是否允许已有路线包含输入列表之外的工序；默认不允许，避免选错路线。
+  route.locations:
+    type: array
+    default: []
+    description: 路线明细默认地点组织名称/编码/ID 列表。
+  route.procedures:
+    type: array
+    required: true
+    description: 工序明细数组；每项含 procedure（已有工序引用）或 create（工序规格），以及 sort、produce_type（0/自制 或 1/外协）、smelting_ind、locations、devices（可生产设备引用数组）、enabled、report_error_ind、remark。
+steps:
+  - id: route
+    capability: process_route.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: update_owned
+    review_required: true
+    description: 确保主工艺路线、工序明细、自制/外协、关联地点、可生产设备和熔炼标识与输入一致。
+    with:
+      name: "{{ inputs.route.name }}"
+      product: "{{ inputs.route.product }}"
+      is_main: "{{ inputs.route.is_main }}"
+      enabled: "{{ inputs.route.enabled }}"
+      allow_extra_details: "{{ inputs.route.allow_extra_details }}"
+      locations: "{{ inputs.route.locations }}"
+      procedures: "{{ inputs.route.procedures }}"
+  - id: approve
+    capability: process_route.approve
+    operation: transition
+    depends_on: [route]
+    when: "{{ inputs.route.require_approved }}"
+    review_required: true
+    description: 审核工艺路线；分单只会自动带出已审核且启用的主工艺路线。
+    with:
+      route: "{{ route.id }}"
+verify:
+  - path: route.name
+    op: eq
+    value: "{{ inputs.route.name }}"
+outputs:
+  id: "{{ route.id }}"
+  name: "{{ route.name }}"
+  product_id: "{{ route.product_id }}"
+  is_main: "{{ route.is_main }}"
+  audit: "{{ route.audit }}"
+  details: "{{ route.details }}"
+  procedure_ids: "{{ route.procedure_ids }}"
+examples:
+  - route:
+      name: QA-HC-工艺路线
+      product: QA-HC-产品A
+      is_main: true
+      enabled: true
+      require_approved: true
+      allow_extra_details: false
+      locations: [QA-HC-车间1]
+      procedures:
+        - procedure: QA-HC-熔炼工序1
+          sort: 1
+          produce_type: 自制
+          smelting_ind: true
+          locations: [QA-HC-车间1]
+          devices: [QA-HC-DEV-01]
+          enabled: true
+          report_error_ind: true
+          remark: ""
+        - procedure: QA-HC-后工序2
+          sort: 2
+          produce_type: 自制
+          smelting_ind: false
+          locations: [QA-HC-车间1]
+          devices: [QA-HC-DEV-01]
+          enabled: true
+          report_error_ind: true
+          remark: ""
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-12_航材熔铸-计划排产需求串联/航材熔铸-计划排产-功能全流程与配置交接.md

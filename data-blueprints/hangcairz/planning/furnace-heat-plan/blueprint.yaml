@@ -1,0 +1,81 @@
+id: hangcairz/planning/furnace-heat-plan
+title: 航材下推生成炉次计划并审核下发
+domain: planning
+kind: blueprint
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, furnace-heat, audit, wash, planning]
+description: 把熔炼炉批次计划下推生成熔炼炉炉次计划（按坩埚容量拆埚次）；推前预检会返回批次间污染洗炉 washPlans，随下推生成洗炉炉次，可选新增洗炉计划并按需审核下发。校验容量/寿命、已投料重量累计、顺序、紧前批次和下游状态。
+when_to_use:
+  - 已生成熔炼炉批次计划，需要生成可审核的炉次计划并进入现场执行准备时。
+when_not_to_use:
+  - 尚未生成炉批次计划，或只想验证熔炼炉计划阶段时。
+review_required: true
+inputs:
+  heat_plan.batch_plans:
+    type: array
+    required: true
+    description: 需要下推生成炉次的炉批次计划 ID/炉批次引用数组。
+  heat_plan.audit:
+    type: boolean
+    default: true
+    description: 下推后是否执行审核下发；false 时保留待审核用于后续手工操作。
+  heat_plan.include_manual_wash:
+    type: boolean
+    default: false
+    description: 是否额外手工新增洗炉计划；正常系统自动洗炉已由炉批次下推生成，仅在验证新增洗炉界面时设为 true。
+  heat_plan.manual_wash_items:
+    type: array
+    default: []
+    description: 手工洗炉数组；每项含 target_heat_plan（被插入的炉次计划引用）、wash_product（洗炉产品）、feed_kg（投料 kg，不得超过目标坩埚容量）、process_route（工艺路线，可空）。
+steps:
+  - id: heat_plan
+    capability: furnace_heat_plan.push
+    operation: ensure
+    mode: ensure
+    on_conflict: block
+    review_required: true
+    description: 将炉批次拆分为炉次计划；读取首炉洗炉批次，并根据污染规则在预检返回的 washPlans 中生成批次间洗炉炉次；校验投料上限、已投料重量、日期和顺序。
+    with:
+      batch_plans: "{{ inputs.heat_plan.batch_plans }}"
+      auto_generate_wash: true
+  - id: manual_wash
+    capability: furnace_heat_plan.add_wash
+    operation: ensure
+    depends_on: [heat_plan]
+    when: "{{ inputs.heat_plan.include_manual_wash }}"
+    review_required: true
+    description: 在指定待审核炉次前手工插入洗炉计划，并顺延目标炉次后续顺序号。
+    with:
+      items: "{{ inputs.heat_plan.manual_wash_items }}"
+  - id: audit
+    capability: furnace_heat_plan.audit
+    operation: transition
+    depends_on: [heat_plan]
+    when: "{{ inputs.heat_plan.audit }}"
+    review_required: true
+    description: 审核下发炉次计划；校验紧前批次、未审核顺序和下游拦截条件，审核后状态由待审核变为已审核未生产。
+    with:
+      heat_plan_ids: "{{ heat_plan.heat_plan_ids }}"
+verify:
+  - path: heat_plan.heat_plan_ids
+    op: not_empty
+outputs:
+  heat_plan_ids: "{{ heat_plan.heat_plan_ids }}"
+  heat_nos: "{{ heat_plan.heat_nos }}"
+  wash_plan_ids: "{{ heat_plan.wash_plan_ids }}"
+  statuses: "{{ heat_plan.statuses }}"
+  audit_status: "{{ audit.status }}"
+examples:
+  - heat_plan:
+      batch_plans: [QA-HC-LPC-001]
+      audit: true
+      include_manual_wash: false
+      manual_wash_items: []
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-20_航材定制-熔炼炉炉次计划/测试进度-205602.md

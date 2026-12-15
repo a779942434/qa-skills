@@ -1,0 +1,89 @@
+id: hangcairz/master-data/product
+title: 航材造产品（含材料牌号）
+domain: master-data
+kind: blueprint
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, product, material-grade, master-data]
+description: 在航材环境创建或复用产品，并维护材料牌号（extension.materialGrade）、产品系列、计量单位、图号和规格。材料牌号是合单一致性、合金污染规则和洗炉判定的必备依据。
+when_to_use:
+  - 需要从零准备航材熔炼、合单、炉批次或洗炉测试所需产品时。
+when_not_to_use:
+  - 产品已存在且只需查询，或当前环境未启用 hangcairz 造数逻辑时。
+inputs:
+  product.name:
+    type: string
+    required: true
+    description: 产品名称。
+  product.code:
+    type: string
+    default: ""
+    description: 产品编号；留空时同名产品复用、新建时按环境编码规则生成；填写时按编号查重。
+  product.series:
+    type: string
+    default: ""
+    description: 产品系列名称、编码或 ID；留空使用 profile.config.defaults.product_series。
+  product.unit:
+    type: string
+    default: ""
+    description: 计量单位；航材通常为 kg，留空使用 profile.config.defaults.unit。
+  product.enabled:
+    type: boolean
+    default: true
+    description: 产品是否启用。
+  product.material_grade:
+    type: string
+    required: true
+    description: 材料牌号，对应产品扩展字段 extension.materialGrade，必须与后续分单、合金污染规则及坩埚可生产材料牌号保持一致。
+  product.chart_code:
+    type: string
+    default: ""
+    description: 产品图号。
+  product.product_standard:
+    type: string
+    default: ""
+    description: 产品规格。
+steps:
+  - id: product
+    capability: product.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: block
+    description: 按名称/编号确保航材产品存在，比对产品系列、单位和材料牌号；新材料牌号必须写入 extension.materialGrade。
+    with:
+      name: "{{ inputs.product.name }}"
+      code: "{{ inputs.product.code }}"
+      series: "{{ inputs.product.series }}"
+      unit: "{{ inputs.product.unit }}"
+      enabled: "{{ inputs.product.enabled }}"
+      material_grade: "{{ inputs.product.material_grade }}"
+      chart_code: "{{ inputs.product.chart_code }}"
+      product_standard: "{{ inputs.product.product_standard }}"
+verify:
+  - path: product.name
+    op: eq
+    value: "{{ inputs.product.name }}"
+outputs:
+  id: "{{ product.id }}"
+  name: "{{ product.name }}"
+  code: "{{ product.code }}"
+  series_id: "{{ product.series_id }}"
+  unit_id: "{{ product.unit_id }}"
+  material_grade: "{{ product.material_grade }}"
+examples:
+  - product:
+      name: QA-HC-产品A
+      code: ""
+      series: QA-HC-产品系列
+      unit: kg
+      enabled: true
+      material_grade: QA-HC-材料牌号A
+      chart_code: QA-HC-图号
+      product_standard: QA-HC-规格
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-15_航材定制-熔炼炉批次计划/主数据造数指南-到熔炼炉计划.md

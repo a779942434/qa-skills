@@ -1,0 +1,87 @@
+id: hangcairz/planning/downstream-plan
+title: 航材炉次审核后的订单计划与工序委外
+domain: planning
+kind: blueprint
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, order-plan, outsource, downstream, planning]
+description: 炉次计划审核后，按工艺路线后工序生产类型生成下游计划：自制后工序进入订单计划排产，外协后工序进入工序委外。支持补开工/完工/排产日期和批量审核，不重复生成熔炼工序本身。
+when_to_use:
+  - 炉次已审核，需要承接后工序订单计划或工序委外时。
+when_not_to_use:
+  - 炉次尚未审核，或只需验证前序炉次计划时。
+review_required: true
+inputs:
+  downstream.heat_plans:
+    type: array
+    required: true
+    description: 已审核的炉次计划 ID/炉次号数组，作为后工序计划的来源。
+  downstream.include_order_plan:
+    type: boolean
+    default: true
+    description: 是否处理自制后工序对应的订单计划排产。
+  downstream.include_outsourced_plan:
+    type: boolean
+    default: true
+    description: 是否处理外协后工序对应的工序委外计划。
+  downstream.fill_dates:
+    type: boolean
+    default: true
+    description: 生成订单计划后是否补齐开工/完工/排产日期；缺少日期时批量审核会被拦截。
+  downstream.start_time:
+    type: any
+    default: ""
+    description: 订单计划开工/排产日期（fill_dates=true 时使用）。
+  downstream.end_time:
+    type: any
+    default: ""
+    description: 订单计划完工日期（fill_dates=true 时使用）。
+  downstream.audit:
+    type: boolean
+    default: false
+    description: 是否执行订单计划批量审核；为 true 时需已填齐日期。
+steps:
+  - id: order_plan
+    capability: order_plan.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: update_owned
+    review_required: true
+    when: "{{ inputs.downstream.include_order_plan }}"
+    description: 读取炉次审核生成的自制后工序订单计划，核对生产订单号回填、数量与日期，按需补日期并审核。
+    with:
+      heat_plans: "{{ inputs.downstream.heat_plans }}"
+      fill_dates: "{{ inputs.downstream.fill_dates }}"
+      start_time: "{{ inputs.downstream.start_time }}"
+      end_time: "{{ inputs.downstream.end_time }}"
+      audit: "{{ inputs.downstream.audit }}"
+  - id: outsourced_plan
+    capability: outsourced_process_plan.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: update_owned
+    review_required: true
+    when: "{{ inputs.downstream.include_outsourced_plan }}"
+    description: 核对炉次审核生成的外协后工序工序委外记录，校验同分单多条外协炉次分别保留、类型隔离及航材定制字段。
+    with:
+      heat_plans: "{{ inputs.downstream.heat_plans }}"
+outputs:
+  order_plan_ids: "{{ order_plan.order_plan_ids }}"
+  outsourced_plan_ids: "{{ outsourced_plan.outsourced_plan_ids }}"
+  audit_status: "{{ order_plan.audit_status }}"
+examples:
+  - downstream:
+      heat_plans: [QA-HC-LCH-001]
+      include_order_plan: true
+      include_outsourced_plan: true
+      fill_dates: true
+      start_time: "2027-01-02 08:00:00"
+      end_time: "2027-01-05 17:00:00"
+      audit: false
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-20_航材定制-订单计划排产/测试进度-205604.md

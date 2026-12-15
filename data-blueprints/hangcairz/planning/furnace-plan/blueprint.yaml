@@ -1,0 +1,79 @@
+id: hangcairz/planning/furnace-plan
+title: 航材合单或生成熔炼炉计划
+domain: planning
+kind: blueprint
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, merge, furnace-plan, planning]
+description: 把生产订单分单转换为熔炼炉计划。mode=merge 执行合单，把多条同材料牌号分单合并为一条熔炼炉计划；mode=generate 按分单分别生成熔炼炉计划。校验材料牌号、熔炼工序、目标熔炼炉、数量守恒和日期规则。
+when_to_use:
+  - 分单已具备材料牌号、有效工艺路线和产品设备工序约束，需要产生“熔炼炉计划”时。
+when_not_to_use:
+  - 只造到生产订单分单，或目标分单尚缺材料牌号/约束/路线时。
+review_required: true
+inputs:
+  furnace_plan.mode:
+    type: string
+    default: merge
+    enum: [merge, generate]
+    description: merge=合单；generate=每条分单分别生成炉计划。
+  furnace_plan.sub_orders:
+    type: array
+    required: true
+    description: 参与的分单号/ID 数组；merge 至少 2 条且材料牌号一致，generate 按每条分单分别生成。
+  furnace_plan.allocations:
+    type: array
+    required: true
+    description: 熔炼炉分配数组；每项含 sub_order（generate 时指定分单，merge 时可空或用于记录比例）、procedure（同一合单必须选择相同熔炼工序）、device（目标熔炼炉，按产品+设备+工序匹配）、route（可空）、planned_quantity（必填）、plan_completion_date、furnace_batch_completion_date（留空按计划完工日期减 7 天）、priority（特急/加急/普通）、remark。
+steps:
+  - id: furnace_plan
+    capability: furnace_plan.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: update_owned
+    review_required: true
+    description: 按合单或生成炉计划模式创建/复用熔炼炉计划；校验同牌号、熔炼工序一致、目标设备匹配和产量合计守恒。
+    with:
+      mode: "{{ inputs.furnace_plan.mode }}"
+      sub_orders: "{{ inputs.furnace_plan.sub_orders }}"
+      allocations: "{{ inputs.furnace_plan.allocations }}"
+verify:
+  - path: furnace_plan.furnace_plan_ids
+    op: not_empty
+outputs:
+  furnace_plan_ids: "{{ furnace_plan.furnace_plan_ids }}"
+  merge_no: "{{ furnace_plan.merge_no }}"
+  total_planned_quantity: "{{ furnace_plan.total_planned_quantity }}"
+  status: "{{ furnace_plan.status }}"
+examples:
+  - furnace_plan:
+      mode: merge
+      sub_orders: [QA-HC-SUB-001, QA-HC-SUB-002]
+      allocations:
+        - sub_order: ""
+          procedure: QA-HC-熔炼工序1
+          device: QA-HC-DEV-01
+          route: QA-HC-工艺路线
+          planned_quantity: 250
+          plan_completion_date: "2027-01-05 17:00:00"
+          furnace_batch_completion_date: "2026-12-29 17:00:00"
+          priority: 普通
+          remark: QA-HC 合单示例
+  - furnace_plan:
+      mode: generate
+      sub_orders: [QA-HC-SUB-001]
+      allocations:
+        - sub_order: QA-HC-SUB-001
+          procedure: QA-HC-熔炼工序1
+          device: QA-HC-DEV-01
+          route: QA-HC-工艺路线
+          planned_quantity: 100
+          priority: 普通
+          remark: QA-HC 单分单示例
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-12_航材熔铸-计划排产需求串联/航材熔铸-计划排产-功能全流程与配置交接.md

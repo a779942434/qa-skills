@@ -1,0 +1,96 @@
+id: hangcairz/master-data/crucible-ledger
+title: 航材维护坩埚台账定义
+domain: master-data
+kind: blueprint
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, crucible, crucible-ledger, capacity, wash, master-data]
+description: 维护航材坩埚台账主表及可生产工序、可生产材料牌号、可生产设备三个页签；设备页签记录容量、更换时间、是否首件洗炉。主表是坩埚模板，具体 GG+6 位坩埚明细在炉批次下推时自动生成或复用。
+when_to_use:
+  - 需要准备可用于熔炼炉批次下推、容量校验、寿命提示和洗炉判定的坩埚模板时。
+when_not_to_use:
+  - 只准备到熔炼炉计划（未进入炉批次）时，不需要本蓝图。
+review_required: true
+inputs:
+  crucible.name:
+    type: string
+    required: true
+    description: 坩埚名称（台账模板名称）。
+  crucible.name_no:
+    type: string
+    required: true
+    description: 坩埚名称编号，主表唯一维度之一；需人工确认不与已有模板重复。
+  crucible.life:
+    type: integer
+    required: true
+    description: 设备埚次寿命（整数）；0 可用于超寿命提示场景。
+  crucible.enabled:
+    type: boolean
+    default: true
+    description: 台账是否启用。
+  crucible.remark:
+    type: string
+    default: ""
+    description: 备注。
+  crucible.procedures:
+    type: array
+    required: true
+    description: 可生产工序引用数组（工序名称/编码/ID），应覆盖后续要下推的熔炼工序。
+  crucible.material_grades:
+    type: array
+    required: true
+    description: 可生产材料牌号字符串数组，必须来自产品信息定义，不能使用不存在的牌号。
+  crucible.devices:
+    type: array
+    required: true
+    description: 可生产设备数组；每项含 device（设备引用）、capacity（容量 kg）、replacement_time_hours（更换时间小时）、first_piece_wash（是否首件洗炉）。可另带 enabled。
+steps:
+  - id: crucible
+    capability: crucible_ledger.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: update_owned
+    review_required: true
+    description: 按坩埚名称/名称编号确保台账存在，校验寿命、启用状态及工序/材料牌号/设备三个页签。
+    with:
+      name: "{{ inputs.crucible.name }}"
+      name_no: "{{ inputs.crucible.name_no }}"
+      life: "{{ inputs.crucible.life }}"
+      enabled: "{{ inputs.crucible.enabled }}"
+      remark: "{{ inputs.crucible.remark }}"
+      procedures: "{{ inputs.crucible.procedures }}"
+      material_grades: "{{ inputs.crucible.material_grades }}"
+      devices: "{{ inputs.crucible.devices }}"
+verify:
+  - path: crucible.name
+    op: eq
+    value: "{{ inputs.crucible.name }}"
+outputs:
+  id: "{{ crucible.id }}"
+  name: "{{ crucible.name }}"
+  name_no: "{{ crucible.name_no }}"
+  life: "{{ crucible.life }}"
+  procedures: "{{ crucible.procedures }}"
+  material_grades: "{{ crucible.material_grades }}"
+  devices: "{{ crucible.devices }}"
+examples:
+  - crucible:
+      name: QA-HC-坩埚A
+      name_no: QA-HC-CR-001
+      life: 20
+      enabled: true
+      remark: QA-HC 完整链路
+      procedures: [QA-HC-熔炼工序1]
+      material_grades: [QA-HC-材料牌号A, QA-HC-材料牌号B]
+      devices:
+        - device: QA-HC-DEV-01
+          capacity: 30
+          replacement_time_hours: 25
+          first_piece_wash: true
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-12_航材熔铸-计划排产需求串联/航材熔铸-计划排产-功能全流程与配置交接.md

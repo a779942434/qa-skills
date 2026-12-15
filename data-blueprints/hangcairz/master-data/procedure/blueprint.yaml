@@ -1,0 +1,52 @@
+id: hangcairz/master-data/procedure
+title: 航材造标准工序（含熔炼工序标识）
+domain: master-data
+kind: blueprint
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, procedure, smelting, master-data]
+description: 在航材环境批量创建或复用标准工序，并维护航材定制的“是否熔炼工序”标识。合单/生成炉计划只识别标记为熔炼工序的路线工序。
+when_to_use:
+  - 需要为航材工艺路线准备 1 道或多道标准工序时。
+when_not_to_use:
+  - 只需要复用工艺路线中已有工序，且不需要修改其熔炼标识时。
+inputs:
+  procedure.items:
+    type: array
+    required: true
+    description: 工序数组；每项支持 name、code（可空）、enabled、rework_ind（0/1）、smelting_ind（true=是否熔炼工序=是）。
+steps:
+  - id: procedures
+    capability: procedure.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: block
+    description: 按名称/编码逐项确保标准工序存在，校验启用状态、返工标识和是否熔炼工序。
+    with:
+      items: "{{ inputs.procedure.items }}"
+verify:
+  - path: procedures.items
+    op: not_empty
+outputs:
+  procedure_ids: "{{ procedures.ids }}"
+  procedures: "{{ procedures.items }}"
+examples:
+  - procedure:
+      items:
+        - name: QA-HC-熔炼工序1
+          code: ""
+          enabled: true
+          rework_ind: 0
+          smelting_ind: true
+        - name: QA-HC-后工序2
+          code: ""
+          enabled: true
+          rework_ind: 0
+          smelting_ind: false
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-15_航材定制-熔炼炉批次计划/主数据造数指南-到熔炼炉计划.md

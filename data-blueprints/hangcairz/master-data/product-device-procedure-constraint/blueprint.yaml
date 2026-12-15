@@ -1,0 +1,76 @@
+id: hangcairz/master-data/product-device-procedure-constraint
+title: 航材维护产品设备工序约束与标准节拍
+domain: master-data
+kind: blueprint
+version: 1
+status: draft
+logic: hangcairz
+logic_label: 航材
+owner: hangcairz
+reviewers: [qa-core]
+tags: [hangcairz, constraint, standard-beat, target-furnace, master-data]
+description: 按产品 + 工序 + 设备维护启用的产品设备工序约束，并可选维护标准节拍。目标熔炼炉按产品、设备、工序匹配，约束缺失会直接导致目标熔炼炉无候选；标准节拍用于炉次计划开工/完工时间计算。
+when_to_use:
+  - 工艺路线已准备，需要让分单能找到目标熔炼炉并具备合理炉次时间计算依据时。
+when_not_to_use:
+  - 设备、工序或产品尚不存在，或只需查看现有约束时。
+review_required: true
+inputs:
+  constraint.product:
+    type: string
+    required: true
+    description: 产品 ID、编号或名称。
+  constraint.procedures:
+    type: array
+    required: true
+    description: 约束数组；每项含 procedure（工序引用）、devices（数组，元素含 device、device_sort，可选 standard_beat_seconds、device_type）。device_sort 表示该工序下设备顺序。
+  constraint.include_standard_beats:
+    type: boolean
+    default: true
+    description: 是否维护标准节拍。
+  constraint.default_standard_beat_seconds:
+    type: number
+    default: 300
+    description: 未单独指定时的标准节拍（秒/件）；生产型常见 300 以上，纯功能快速造数可设 1。
+  constraint.disable_extra_constraints:
+    type: boolean
+    default: true
+    description: 是否停用同产品同工序下不在本轮映射中的额外有效约束，避免目标熔炼炉被旧设备兜底。
+steps:
+  - id: constraint
+    capability: product_device_procedure_constraint.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: update_owned
+    review_required: true
+    description: 确保产品设备工序约束启用，按需维护默认和逐设备标准节拍。
+    with:
+      product: "{{ inputs.constraint.product }}"
+      procedures: "{{ inputs.constraint.procedures }}"
+      include_standard_beats: "{{ inputs.constraint.include_standard_beats }}"
+      default_standard_beat_seconds: "{{ inputs.constraint.default_standard_beat_seconds }}"
+      disable_extra_constraints: "{{ inputs.constraint.disable_extra_constraints }}"
+outputs:
+  product_id: "{{ constraint.product_id }}"
+  constraints: "{{ constraint.constraints }}"
+  standard_beats: "{{ constraint.standard_beats }}"
+examples:
+  - constraint:
+      product: QA-HC-产品A
+      procedures:
+        - procedure: QA-HC-熔炼工序1
+          devices:
+            - device: QA-HC-DEV-01
+              device_sort: 1
+              standard_beat_seconds: 300
+        - procedure: QA-HC-后工序2
+          devices:
+            - device: QA-HC-DEV-01
+              device_sort: 1
+              standard_beat_seconds: 300
+      include_standard_beats: true
+      default_standard_beat_seconds: 300
+      disable_extra_constraints: true
+metadata:
+  capability_status: adapter_implemented
+  source_record: runs/2026-10-15_航材定制-熔炼炉批次计划/主数据造数指南-到熔炼炉计划.md

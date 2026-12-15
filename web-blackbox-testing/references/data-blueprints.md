@@ -7,7 +7,7 @@
 蓝图按**造数逻辑**分层：
 
 - `standard`：显示为“标准”，通用造数逻辑，所有环境都可以选；
-- `dafu`、`aolian` 等：环境专属造数逻辑，不能在其他环境直接复用；
+- `dafu`、`aolian`、`hangcairz` 等：环境专属造数逻辑，不能在其他环境直接复用；
 - 后续可出现其他环境目录，以 `qa_data logics` 输出为准。
 
 **在调用 `python scripts/qa_data.py plan` 前，如果用户没有明确说用哪套造数逻辑，必须向用户确认：**
@@ -56,18 +56,7 @@ data-blueprints/<logic>/
 <QA_WORKSPACE>/data-profiles/<profile>/profile.yaml
 ```
 
-profile 声明可用的造数逻辑：
-
-```yaml
-id: dafu-test
-logic: dafu
-supported_logics: [standard, dafu]
-adapter: qa_skill_common.data_blueprint.adapters.memory:MemoryAdapter
-environment:
-  name: dafu测试
-config:
-  state_file: data-plans/memory-store.json
-```
+profile 顶层声明 `logic` / `supported_logics`、`adapter` 和 `config`（示例见下方本地 memory profile）。
 
 - `standard` 始终可作为通用逻辑使用。
 - 选择 `dafu`/`aolian` 等专属逻辑时，profile 的 `logic` 或 `supported_logics` 必须包含它。
@@ -180,7 +169,11 @@ python scripts/qa_data.py plan dafu/scenarios/resource-pre-schedule-ready \
   --param monthly_plan.end_time="2027-01-25 17:00:00"
 ```
 
-关键规则：`same_device` 对应 `extension.extension01="Y"`（同设备标识），`same_sort_num` 对应 `sameSortNum`（同顺序标识）；每工序 1~2 台设备、多工序可共用设备；设备候选只来自产品设备工序约束关系；标准节拍支持 300 秒/件以上（快速造数可用 1）；生产类型 `0/自制`、`1/外协`（新建拆分外协不入月度计划）；业务失败以剩余排产明细为准，异步任务状态未必为 4。`execute.pre_schedule=true` 可提交并轮询 `async/submit`、`async/detail`。夹具/模具/检具当前未维护不阻断。`apply` 后同样先复核，写入前确认；清理默认保留大富环境对象。详见 `data-blueprints/dafu/README.md`。
+关键规则：`same_device` 对应 `extension.extension01="Y"`（同设备标识），`same_sort_num` 对应 `sameSortNum`（同顺序标识）；每工序 1~2 台设备、多工序可共用设备；设备候选只来自产品设备工序约束关系；标准节拍支持 300 秒/件以上（快速造数可用 1）；生产类型 `0/自制`、`1/外协`（新建拆分外协不入月度计划）；业务失败以剩余排产明细为准，异步任务状态未必为 4；`apply` 前须复核确认，清理默认保留。其余口径见 `data-blueprints/dafu/README.md`。
+
+## 环境专属示例：hangcairz 航材熔铸链路
+
+入口 `hangcairz/scenarios/full-chain`；profile 用 `qa_skill_common.data_blueprint.adapters.hangcairz:HangcairzAdapter`、`logic: hangcairz`，`storage_state` 须为已登录目标租户会话。draft 需 `--allow-draft` 且复核后 `apply --confirm`；`relatedDeviceIds` 默认不写，洗炉两阶段，清理保留。详见 `data-blueprints/hangcairz/README.md`。
 
 ## 运行包接入
 
