@@ -3,7 +3,7 @@
 一个需求 = 一个运行包，聊天记录只做临时上下文。
 
 ```bash
-python scripts/qa_case.py init --run-dir <run-dir> --feature <功能> --mode standard --requirement <需求号>
+python scripts/qa_case.py init --run-dir <run-dir> --feature <功能> --mode standard --requirement <需求号> --data-plan <plan-id>
 python scripts/qa_case.py oracle --run-dir <run-dir> --requirement R-01 --mode ui --expected "<可判定预期>" --source "<需求出处>" --quote "<原文>"
 python scripts/qa_case.py decision --run-dir <run-dir> --requirement R-01 --status confirmed --resolution "<产品口径>"
 python scripts/qa_case.py audit --run-dir <run-dir> --strict
@@ -20,7 +20,7 @@ python scripts/qa_case.py report --run-dir <run-dir>
 
 | 文件 | 作用 |
 |---|---|
-| `manifest.json` | 运行范围、模式、环境快照、工具采纳、状态 |
+| `manifest.json` | 运行范围、模式、环境快照、关联数据计划 `data_plan_ids`、工具采纳、状态 |
 | `contract.json` | 需求条款、原文引用、状态、判定依据（oracle）、数据依赖、产品决策 |
 | `coverage.json` | 需求点→风险→用例→不变量；排除项必须写理由 |
 | `evidence/index.json` | 各类证据、E0–E4 分级、关联用例/缺陷、哈希与版本/环境/批次绑定 |
@@ -38,6 +38,7 @@ python scripts/qa_case.py report --run-dir <run-dir>
 - P0/P1 缺陷至少两个证据通道，或显式声明 `allow_single_channel=true` 的确定性 API/SQL 复现。
 - 正式缺陷必须有需求引用、证据ID、2/2 或确定性接口复现；证据分 E0 口述/E1 文档/E2 代码/E3 运行/E4 多通道，缺陷 `ready` 及以上必须有 E3/E4。
 - 证据自动绑定当前需求版本、环境快照和数据批次；需求/环境/批次变化后，旧证据会被 `gaps` 标为 `stale`，不能继续当作通过依据。
+- 关联数据计划由 `qa_data` 管理，状态必须是 `ready`；`audit --strict` 会检查 `data_plan_ids` 对应的 plan/ledger 是否存在且就绪。
 - 旧运行目录缺少新文件时按 legacy 只读兼容；不要为了审计回填伪造数据。
 
 ## 批量失败分流

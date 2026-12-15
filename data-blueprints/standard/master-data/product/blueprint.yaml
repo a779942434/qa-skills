@@ -1,0 +1,62 @@
+id: standard/master-data/product
+title: 造产品
+domain: master-data
+kind: blueprint
+version: 1
+status: published
+logic: standard
+logic_label: 标准
+owner: master-data
+reviewers: [qa-core]
+reviewed_by: qa-core
+reviewed_at: "2026-12-15"
+tags: [product, master-data]
+description: 按用户指定的产品名称创建或复用产品，可选指定产品编码、产品系列和启用状态。
+when_to_use:
+  - 需要为后续工艺路线、BOM、计划或报工准备一个产品主数据时。
+when_not_to_use:
+  - 只想查询已有产品而不准备数据时；请使用适配器只读查询。
+inputs:
+  product.name:
+    type: string
+    required: true
+    description: 用户期望的产品名称，例如“无糖可乐”。
+  product.code:
+    type: string
+    default: auto
+    description: 产品编码；不传或传 auto 时按名称稳定生成。
+  product.family:
+    type: string
+    default: ""
+    description: 产品系列/分类，未指定时由适配器使用环境默认值。
+  product.enabled:
+    type: boolean
+    default: true
+    description: 创建后是否启用。
+steps:
+  - id: product
+    capability: product.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: block
+    description: 按名称或编码确保产品存在；同名不同配置时阻断，不覆盖已有数据。
+    with:
+      name: "{{ inputs.product.name }}"
+      code: "{{ inputs.product.code }}"
+      family: "{{ inputs.product.family }}"
+      enabled: "{{ inputs.product.enabled }}"
+outputs:
+  id: "{{ product.id }}"
+  name: "{{ product.name }}"
+  code: "{{ product.code }}"
+examples:
+  - product:
+      name: 无糖可乐
+      code: auto
+      family: 测试产品
+      enabled: true
+  - product:
+      name: 测试组件A
+      code: TEST-MAT-001
+      family: 测试物料
+      enabled: true

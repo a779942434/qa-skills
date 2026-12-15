@@ -227,6 +227,7 @@ def init_run_package(
     run_id: str = "",
     environment: dict | None = None,
     data_batch_id: str = "",
+    data_plan_ids: Iterable[str] | None = None,
 ) -> dict[str, Any]:
     """初始化运行包；默认只补缺失文件，不覆盖已有状态。
 
@@ -237,6 +238,7 @@ def init_run_package(
     existing = [key for key in ("manifest", "contract", "coverage", "evidence", "defects")
                 if paths[key].exists()]
     req_refs = [str(x).strip() for x in (requirements or []) if str(x).strip()]
+    plan_refs = _refs(data_plan_ids or [])
     effective_run_id = run_id or f"{_slug(feature)}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
     env = dict(environment or environment_snapshot(""))
     env.setdefault("snapshot_id", _environment_id(env))
@@ -246,6 +248,7 @@ def init_run_package(
         "feature": feature,
         "mode": mode,
         "requirement_refs": req_refs,
+        "data_plan_ids": plan_refs,
         "data_batch_id": str(data_batch_id or effective_run_id),
         "created_at": _now(),
         "started_at": "",
@@ -298,6 +301,15 @@ def init_run_package(
             if ref not in manifest_refs:
                 manifest_refs.append(ref)
                 changed = True
+        manifest_plan_refs = _refs(manifest_now.get("data_plan_ids") or [])
+        plan_changed = False
+        for pid in plan_refs:
+            if pid not in manifest_plan_refs:
+                manifest_plan_refs.append(pid)
+                plan_changed = True
+        if plan_changed:
+            manifest_now["data_plan_ids"] = manifest_plan_refs
+            changed = True
         if changed:
             manifest_now["requirement_refs"] = manifest_refs
             _write_json(manifest_path, manifest_now)
@@ -920,6 +932,26 @@ def audit_run_package(run_dir: str | Path, *, strict: bool = False) -> dict[str,
             (errors if strict else warnings).append("standard/deep 运行缺少环境快照")
         if not manifest.get("requirement_refs"):
             (errors if strict else warnings).append("standard/deep 运行缺少 requirement_refs")
+    plan_ids = _refs(manifest.get("data_plan_ids") or [])
+    if plan_ids:
+        from . import paths as path_mod
+        for pid in plan_ids:
+            pdir = path_mod.data_plans_dir() / pid
+            plan_file = pdir / "plan.json"
+            ledger_file = pdir / "ledger.json"
+            if not plan_file.exists():
+                (errors if strict else warnings).append(f"数据计划不存在: {pid}")
+                continue
+            try:
+                pdata = json.loads(plan_file.read_text(encoding="utf-8"))
+                ldata = json.loads(ledger_file.read_text(encoding="utf-8")) if ledger_file.exists() else {}
+            except Exception as exc:
+                errors.append(f"数据计划读取失败 {pid}: {exc}")
+                continue
+            if pdata.get("status") != "ready" or ldata.get("status") != "ready":
+                (errors if strict else warnings).append(
+                    f"数据计划未就绪: {pid}（plan={pdata.get('status')}, ledger={ldata.get('status')}）"
+                )
 
     cov = coverage_mod.audit_coverage(contract, coverage, run_state, strict=strict)
     errors.extend(cov["errors"])
@@ -1022,6 +1054,7 @@ def audit_run_package(run_dir: str | Path, *, strict: bool = False) -> dict[str,
         "defects": len(defects),
         "judgements": jg_total,
         "cleanup_status": (ledger.get("cleanup") or {}).get("status", ""),
+        "data_plans": len(plan_ids),
     }
     return {
         "ok": not errors,

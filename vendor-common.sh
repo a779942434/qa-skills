@@ -4,7 +4,7 @@
 # 可独立安装（单独拷贝某个技能目录也能跑，不再依赖同级 qa_skill_common）。
 #
 # 背景：Codex 技能是「一个目录一个技能」，技能市场/单独安装只会拷走技能目录本身。
-#       因此依赖不能只靠目录摆放约定，必须随技能一起分发。
+#       因此公共代码与数据蓝图目录都必须随执行技能一起分发。
 #
 # 用法：
 #   ./vendor-common.sh          # 从 qa_skill_common/ 生成到各技能的 scripts/qa_skill_common/
@@ -17,9 +17,12 @@ set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC="$REPO_DIR/qa_skill_common"
+BLUEPRINT_SRC="$REPO_DIR/data-blueprints"
 
 # 需要内置公共包的技能（目录名）
 TARGET_SKILLS=(web-blackbox-testing ones-create-linked-defect)
+# 仓库级数据蓝图目录只随执行数据的 web 技能分发
+BLUEPRINT_TARGETS=(web-blackbox-testing)
 
 # 不参与内置的文件（仅开发侧文档/缓存）
 EXCLUDES=(--exclude 'README.md' --exclude '__pycache__' --exclude '.DS_Store' --exclude 'tests')
@@ -36,6 +39,7 @@ for arg in "$@"; do
 done
 
 [ -d "$SRC" ] || { echo "源目录不存在: $SRC" >&2; exit 1; }
+[ -d "$BLUEPRINT_SRC" ] || { echo "源目录不存在: $BLUEPRINT_SRC" >&2; exit 1; }
 
 failed=0
 for skill in "${TARGET_SKILLS[@]}"; do
@@ -55,6 +59,26 @@ for skill in "${TARGET_SKILLS[@]}"; do
     mkdir -p "$dst"
     rsync -a --delete "${EXCLUDES[@]}" "$SRC/" "$dst/"
     echo "[已内置] $skill/scripts/qa_skill_common"
+  fi
+done
+
+for skill in "${BLUEPRINT_TARGETS[@]}"; do
+  dst="$REPO_DIR/$skill/data-blueprints"
+  if [ "$MODE" = check ]; then
+    if [ ! -d "$dst" ]; then
+      echo "[缺失] $skill/data-blueprints"; failed=1; continue
+    fi
+    if diff -r -x '.DS_Store' -x '__pycache__' "$BLUEPRINT_SRC" "$dst" >/dev/null 2>&1; then
+      echo "[一致] $skill/data-blueprints"
+    else
+      echo "[漂移] $skill/data-blueprints 与 data-blueprints/ 不一致"
+      diff -rq -x '.DS_Store' -x '__pycache__' "$BLUEPRINT_SRC" "$dst" || true
+      failed=1
+    fi
+  else
+    mkdir -p "$dst"
+    rsync -a --delete --exclude '.DS_Store' --exclude '__pycache__' "$BLUEPRINT_SRC/" "$dst/"
+    echo "[已内置] $skill/data-blueprints"
   fi
 done
 

@@ -23,9 +23,10 @@
 ## 用例生成与执行
 
 1. 把需求、补充规则、关联历史和所选领域包**完整**交给 `$generate-manufacturing-test-cases`，指定颗粒度，拿八列用例表 + `coverage.json` v2；先运行 `validate_cases.py coverage.json --markdown cases.md --strict`，不通过不得进入执行。
-2. 标准/深度包用 `qa_case.py init --with-runner --from-cases coverage.json` 建 runner 和运行包；`ADV-xx` 对抗候选不计入需求覆盖，`R-xx`、分区和决策用于执行前核对，产品确认后才把候选转正。
-3. 按 P0 → P1 → P2 执行（共用一次登录，统一走 `qa_case.py`）并挂错误监听；失败用例截图后转缺陷清单。
-4. 结果写回用例表并归档 `<产物根>/knowledge-base/test-cases/`。
+2. 需要主数据/计划等前置数据时，**先向用户确认造数逻辑：标准(standard) 或 dafu/aolian 等环境专属逻辑**；再按 `references/data-blueprints.md` 执行 `qa_data.py logics → list → plan --logic → show/复核 → apply --confirm → verify`。工艺路线、工序和 BOM 必须复核后再写入；用户自定义逻辑完成后先询问是否保留、是否要修改，确认后用 `qa_data.py capture --confirm` 保留链路与环境名。
+3. 标准/深度包用 `qa_case.py init --with-runner --from-cases coverage.json --data-plan <plan-id>` 建 runner 和运行包；`ADV-xx` 对抗候选不计入需求覆盖，`R-xx`、分区和决策用于执行前核对，产品确认后才把候选转正。
+4. 按 P0 → P1 → P2 执行（共用一次登录，统一走 `qa_case.py`）并挂错误监听；失败用例截图后转缺陷清单。
+5. 结果写回用例表并归档 `<产物根>/knowledge-base/test-cases/`。
 
 ## 对抗性补充（可选）
 

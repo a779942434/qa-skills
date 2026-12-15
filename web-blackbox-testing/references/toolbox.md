@@ -48,6 +48,7 @@
 - `scripts/qa_skill_common/import_helpers.py`：导入边界框架（混合文件、terminal 响应等待、失败文件下载/解析、部分成功校验）。
 - `scripts/qa_skill_common/field_contracts.py`：字段契约注册表（页面标签、控件类型、接口字段、值格式、别名）。
 - `scripts/qa_skill_common/data_factory.py`：测试批次 ID、唯一编号与数据配方前置校验。
+- `scripts/qa_data.py`：数据蓝图入口（`logics/catalog/list/plan/show/apply/verify/status/cleanup/capture`），先确认标准或环境专属造数逻辑，再看 `references/data-blueprints.md`。
 - `scripts/report_gen.py`：报告/缺陷清单骨架生成（`gen_report(..., requirements=contract.requirements)` / `gen_bug(..., requirements=contract.requirements)`），需求引用自动用正文并保留 `R-xx`/`TC-xx` 追溯，AI 只补分析。
 - `scripts/data_cleanup.py`：数据基线对比与清理留痕（`compare_state` / `write_cleanup_note`）。**按需使用**：测试环境保留造数为主，仅在确需清理时对比基线并记录已保留/已恢复（遵循必守 C（结束闸门））。
 - `scripts/ipc_helpers.py`：IPC 单机/产线界面导航辅助。

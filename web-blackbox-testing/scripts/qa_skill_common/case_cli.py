@@ -416,6 +416,7 @@ def cmd_init(args):
             requirements=requirements, force=args.force,
             run_id=args.run_id or "", environment=environment,
             data_batch_id=args.data_batch_id or "",
+            data_plan_ids=args.data_plan or [],
         )
         for req in sidecar["requirements"]:
             run_package.upsert_requirement(run_dir, req, force=True)
@@ -1182,6 +1183,8 @@ def build_parser():
     p.add_argument("--app-version", default=None)
     p.add_argument("--data-batch-id", default=None,
                    help="本运行的数据批次标识；默认使用 run_id")
+    p.add_argument("--data-plan", action="append", default=[],
+                   help="关联的 qa_data 计划 ID，可重复")
     p.add_argument("--with-runner", action="store_true",
                    help="复制可执行的 run_all.py 模板并预填 CONFIG")
     p.add_argument("--from-cases", default=None,

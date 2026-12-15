@@ -1,0 +1,3 @@
+id: standard
+label: 标准
+description: 与具体环境无关的通用造数逻辑；所有环境都可选择标准逻辑。

@@ -26,7 +26,7 @@ SKILLS = ("web-blackbox-testing", "web-adversarial-testing", "ones-create-linked
           "generate-manufacturing-test-cases", "generate-arun-api-scripts")
 # 每个技能至少要能启动的入口；没有就跳过，不把“无脚本技能”判失败。
 ENTRYPOINTS = {
-    "web-blackbox-testing": ("scripts/qa_case.py",),
+    "web-blackbox-testing": ("scripts/qa_case.py", "scripts/qa_data.py"),
     "ones-create-linked-defect": ("scripts/ones_helpers.py", "scripts/ones_submit_defects.py"),
     "generate-manufacturing-test-cases": ("scripts/validate_cases.py",),
 }
@@ -83,6 +83,8 @@ def check_root(root: Path, strict: bool) -> list[str]:
                 rc, out, err = run([sys.executable, rel, "--help"], d)
                 if rc != 0:
                     problems.append(f"{skill}: {rel} --help 失败: {(err or out).strip()[:200]}")
+        if skill == "web-blackbox-testing" and not (d / "data-blueprints/CATALOG.md").exists():
+            problems.append(f"{skill}: 缺少内置 data-blueprints/CATALOG.md")
         print(f"  [OK] {skill}")
     if found == 0:
         print("  [提示] 该根下没有本仓库技能，跳过")

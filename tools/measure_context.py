@@ -122,6 +122,7 @@ SETS = {
         "web-blackbox-testing/references/ipc-ui.md",
         "web-blackbox-testing/references/import-export.md",
         "web-blackbox-testing/references/master-data-setup.md",
+        "web-blackbox-testing/references/data-blueprints.md",
         "web-blackbox-testing/references/reporting.md",
         "qa_skill_common/references/environment.md",
         "qa_skill_common/references/bug-report.md",

@@ -1,0 +1,55 @@
+id: standard/master-data/process-bom
+title: 维护工艺 BOM
+domain: master-data
+kind: blueprint
+version: 1
+status: published
+logic: standard
+logic_label: 标准
+owner: master-data
+reviewers: [qa-core]
+reviewed_by: qa-core
+reviewed_at: "2026-12-15"
+tags: [process-bom, bom, master-data]
+description: 为已有工艺路线创建或复用工艺 BOM，维护子件、数量以及可选的工序归属；提交前展示明细供人工复核。
+when_to_use:
+  - 工艺路线和工序已准备，需要维护工艺层级的物料/工序消耗明细时。
+when_not_to_use:
+  - 只需要产品 BOM，或工艺路线尚未创建时。
+review_required: true
+inputs:
+  process_bom.route:
+    type: string
+    required: true
+    description: 所属工艺路线的 ID、编码或名称引用。
+  process_bom.items:
+    type: array
+    required: true
+    description: 工艺 BOM 明细数组，每项包含 component_ref、quantity，可选 procedure_ref。
+  process_bom.enabled:
+    type: boolean
+    default: true
+    description: BOM 是否启用。
+steps:
+  - id: process_bom
+    capability: process_bom.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: block
+    review_required: true
+    description: 按工艺路线确保工艺 BOM 存在，校验子件、数量、可选工序归属和启用状态。
+    with:
+      route: "{{ inputs.process_bom.route }}"
+      items: "{{ inputs.process_bom.items }}"
+      enabled: "{{ inputs.process_bom.enabled }}"
+outputs:
+  id: "{{ process_bom.id }}"
+  route: "{{ process_bom.route }}"
+examples:
+  - process_bom:
+      route: 无糖可乐-工艺路线
+      items:
+        - component_ref: TEST-MAT-001
+          quantity: 2
+          procedure_ref: 标准工序2
+      enabled: true

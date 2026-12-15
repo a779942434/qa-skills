@@ -1,0 +1,35 @@
+id: standard/domain/example-blueprint
+title: 示例数据蓝图
+domain: domain
+kind: blueprint
+logic: standard
+logic_label: 标准
+version: 1
+status: draft
+owner: domain-owner
+description: 描述这份蓝图能准备什么数据、核心前置和输出。
+when_to_use:
+  - 需要准备某类测试数据时使用。
+when_not_to_use:
+  - 不要用它替代目标系统业务校验或生产审批。
+inputs:
+  example.name:
+    type: string
+    required: true
+    description: 用户指定的对象名称。
+steps:
+  - id: example
+    capability: example.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: block
+    review_required: true
+    description: 按名称确保示例对象存在。
+    with:
+      name: "{{ inputs.example.name }}"
+outputs:
+  id: "{{ example.id }}"
+  name: "{{ example.name }}"
+examples:
+  - example:
+      name: 示例名称

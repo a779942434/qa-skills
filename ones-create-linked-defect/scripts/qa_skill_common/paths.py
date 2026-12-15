@@ -11,6 +11,8 @@
         3. 回退 ~/.codex/qa-workspace
     bug_reports_dir():    QA_BUG_REPORTS_DIR > <workspace>/bug-reports
     knowledge_base_dir(): <workspace>/knowledge-base
+    data_plans_dir():     <workspace>/data-plans
+    data_profiles_dir():  <workspace>/data-profiles
 
 关键：从**本文件位置**推导（刻意不用 cwd），因此与当前工作目录、与安装方式
 （仓库内 / ~/.codex/skills）无关，两个技能必然一致。
@@ -58,6 +60,16 @@ def test_cases_dir() -> Path:
 
 def notes_dir() -> Path:
     return knowledge_base_dir() / "notes"
+
+
+def data_plans_dir() -> Path:
+    """数据蓝图执行计划、台账与清理记录目录。"""
+    return workspace_root() / "data-plans"
+
+
+def data_profiles_dir() -> Path:
+    """本机环境 profile 与适配器配置目录（不提交凭据）。"""
+    return workspace_root() / "data-profiles"
 
 
 def _skill_root():

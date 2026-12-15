@@ -25,6 +25,7 @@
 | `field_contracts.py` | 页面字段到接口参数的契约注册表 |
 | `data_factory.py` | 测试批次、唯一编号、数据配方前置校验、清理动作与不可逆标记 |
 | `data_cleanup.py` | 数据基线对比、结构化清理报告与「已恢复 / 保留 / 未恢复」留痕 |
+| `data_blueprint/` | **测试数据蓝图引擎**：schema、模板、目录、规划器、环境适配器、幂等执行、验证和清理；与仓库 `data-blueprints/` 配合 |
 | `output.py` | **输出限长契约**：`emit()` 截断观察字段并给 counts/full_path；判定字段（toast/内联错误/HTTP/data_diff）永不截断 |
 | `fingerprint.py` | 元素指纹：组件探针 / 结构快照对比 / 相似度自愈定位 |
 | `page_registry.py` | **站点/页面注册表**：跨会话复用直达 URL / 等待接口 / 选择器 / 坑；两级可信度 + 一致性校验 |

@@ -1,0 +1,76 @@
+id: standard/master-data/process-route
+title: 造工艺路线与工序
+domain: master-data
+kind: blueprint
+version: 1
+status: published
+logic: standard
+logic_label: 标准
+owner: master-data
+reviewers: [qa-core]
+reviewed_by: qa-core
+reviewed_at: "2026-12-15"
+tags: [process-route, procedure, master-data]
+description: 在指定产品下按路线名称创建或复用工艺路线；每道工序可引用已有工序或新建，路线需人工复核，并按环境需要执行批准状态。
+when_to_use:
+  - 需要为产品准备工艺路线和工序时；或需要复用已有工序并补充新工序时。
+when_not_to_use:
+  - 只想查询路线，或尚未确定路线名称和工序来源时。
+review_required: true
+inputs:
+  route.name:
+    type: string
+    required: true
+    description: 用户指定并需要人工复核的工艺路线名称。
+  route.product:
+    type: string
+    required: true
+    description: 所属产品的 ID、编码或名称引用。
+  route.procedures:
+    type: array
+    required: true
+    description: 工序列表；每项使用 use_existing 引用已有工序，或使用 create 给出新建工序参数。
+  route.require_approved:
+    type: boolean
+    default: true
+    description: 是否要求目标环境中的路线达到 approved 状态。
+  route.enabled:
+    type: boolean
+    default: true
+    description: 创建后是否启用。
+steps:
+  - id: route
+    capability: process_route.ensure
+    operation: ensure
+    mode: ensure
+    on_conflict: block
+    review_required: true
+    description: 按产品与路线名称确保工艺路线及工序关系存在，复用已有工序或创建新工序。
+    with:
+      name: "{{ inputs.route.name }}"
+      product: "{{ inputs.route.product }}"
+      procedures: "{{ inputs.route.procedures }}"
+      enabled: "{{ inputs.route.enabled }}"
+  - id: approve
+    capability: process_route.approve
+    operation: transition
+    depends_on: [route]
+    when: "{{ inputs.route.require_approved }}"
+    description: 若环境要求审批，则由适配器将路线推进到已批准状态并验证。
+    with:
+      route: "{{ route.id }}"
+outputs:
+  id: "{{ route.id }}"
+  name: "{{ route.name }}"
+  code: "{{ route.code }}"
+examples:
+  - route:
+      name: 无糖可乐-工艺路线
+      product: 无糖可乐
+      procedures:
+        - use_existing: CNC1
+        - create:
+            name: 标准工序2
+            type: 外协
+      require_approved: true
+      enabled: true

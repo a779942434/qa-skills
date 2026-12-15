@@ -39,6 +39,16 @@ class InitAndEvidenceTest(unittest.TestCase):
         contract = json.loads((self.run_dir / "contract.json").read_text(encoding="utf-8"))
         self.assertEqual([x["id"] for x in contract["requirements"]], ["R-01", "R-02"])
 
+    def test_data_plan_ids_persist_and_are_checked_by_audit(self):
+        RP.init_run_package(self.run_dir, "示例功能", mode="standard",
+                            requirements=["R-01"], data_plan_ids=["dp-missing"])
+        manifest = json.loads((self.run_dir / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["data_plan_ids"], ["dp-missing"])
+        loose = RP.audit_run_package(self.run_dir, strict=False)
+        self.assertTrue(any("数据计划不存在" in w for w in loose["warnings"]), loose["warnings"])
+        strict = RP.audit_run_package(self.run_dir, strict=True)
+        self.assertTrue(any("数据计划不存在" in e for e in strict["errors"]), strict["errors"])
+
     def test_add_evidence_hashes_and_deduplicates(self):
         RP.init_run_package(self.run_dir, "示例功能")
         evidence_file = self.run_dir / "evidence" / "shot.png"

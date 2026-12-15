@@ -28,6 +28,7 @@ description: >-
 - 失败 ≥3 条先 `qa_case.py triage init` 分流（A/B1/B2/C/D/U）；缺陷准入只认 E3/E4 运行证据，U 未定性不算通过。
 - 最终报告只由 `qa_case.py report --run-dir <run-dir>` 生成；报告和缺陷统一读结构化运行包。
 - 详细文件职责和判定纪律见 [references/run-package.md](references/run-package.md)。
+- 需要产品、工艺路线/工序、产品 BOM、工艺 BOM 或计划等前置数据时，先询问用户造数逻辑：**标准（standard）或环境专属（如 dafu/aolian）**；未明确时必须询问，不得默认标准。再用 `qa_data.py logics/list/plan`，复核后 `apply --confirm` 并 `verify`；把计划 ID 通过 `qa_case.py init --data-plan` 接入运行包。用户自定义逻辑完成后先询问是否保留、是否需要修改，确认后用 `qa_data.py capture --confirm` 保留链路和环境逻辑名。环境 profile 和适配器配置放本机，不写死站点。详见 [references/data-blueprints.md](references/data-blueprints.md)。
 
 ## 首次使用（3 步）
 
@@ -112,7 +113,7 @@ python scripts/qa_case.py report --run-dir <run-dir>
 - 标准/深度运行包 → `references/run-package.md`
 - 新站点 / 组件库不同 / 级联树 → `references/advanced-ui.md`
 - 工控机 IPC、交接班、刷卡 → `references/ipc-ui.md`（脚本 `ipc_helpers.py`）
-- 造前置主数据（产品 / 工艺路线 / 工序 / BOM）→ `references/master-data-setup.md`（脚本 `bbt_osd_setup.py`）
+- 造前置主数据（产品 / 工艺路线 / 工序 / 产品 BOM / 工艺 BOM）→ `references/data-blueprints.md`（`qa_data.py`；旧 `references/master-data-setup.md` 仅作兼容参考）
 - 导入 / 导出校验 → `references/import-export.md`（须同时看导入窗口与 `simpleExcel/task/findOne` 返回，二者一致且刷新后确认）
 - 修复后回归 → 复现 → 验证相邻影响面 → 页面/导出/接口三方一致 → 写回「回归验证」段 → 交 ones 技能流转
 - 数据库/接口一致性核对 → `scripts/qa_skill_common/references/datagrip.md`（只读）

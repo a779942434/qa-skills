@@ -1,0 +1,3 @@
+id: dafu
+label: dafu
+description: dafu 环境专属造数逻辑；只能由 dafu 环境 profile 显式启用，不得在其他环境复用。

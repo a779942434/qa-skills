@@ -4,6 +4,8 @@
 
 产品 → 工艺路线（含工序）→ 产品 BOM。
 
+> 新链路优先使用 `qa_data.py` 和 `data-blueprints/`（见 [data-blueprints.md](data-blueprints.md)）；本文和 `bbt_osd_setup.py` 保留为旧会话兼容参考。
+>
 > **注意：以上是大致造数流程，不是固定配方。** 不同环境 / 功能可能缺少或新增步骤（如 BOM、工序数量、产品系列），以实际页面为准，按「点击主表行出子表」等通用交互调整。
 
 ## 一键造数脚本

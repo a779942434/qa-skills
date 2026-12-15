@@ -1,0 +1,3 @@
+id: aolian
+label: aolian
+description: aolian 环境专属造数逻辑；只能由 aolian 环境 profile 显式启用，不得在其他环境复用。

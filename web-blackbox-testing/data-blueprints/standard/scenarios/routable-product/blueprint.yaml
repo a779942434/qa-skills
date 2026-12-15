@@ -1,0 +1,132 @@
+id: standard/scenarios/routable-product
+title: 造可排产产品（产品→路线→工序→BOM）
+domain: scenarios
+kind: scenario
+version: 1
+status: published
+logic: standard
+logic_label: 标准
+owner: master-data
+reviewers: [qa-core]
+reviewed_by: qa-core
+reviewed_at: "2026-12-15"
+tags: [scenario, product, process-route, bom]
+description: 用户只需给出产品名、工艺路线名、工序来源和 BOM 明细，按依赖链依次准备产品、工艺路线/工序、产品 BOM 和工艺 BOM；路线和 BOM 在写入前必须人工确认。
+when_to_use:
+  - 需要一次准备一个可继续用于计划/排产/报工测试的产品结构时。
+when_not_to_use:
+  - 只需要产品、路线或单个 BOM 时，改用对应 master-data 蓝图。
+review_required: true
+inputs:
+  product.name:
+    type: string
+    required: true
+    description: 用户指定的产品名称。
+  product.code:
+    type: string
+    default: auto
+    description: 产品编码；不传或传 auto 时自动生成。
+  product.family:
+    type: string
+    default: ""
+    description: 产品系列/分类。
+  route.name:
+    type: string
+    required: true
+    description: 用户指定并需要人工复核的工艺路线名称。
+  route.procedures:
+    type: array
+    required: true
+    description: 工序列表；支持 use_existing 引用已有工序，或 create 新建工序。
+  route.require_approved:
+    type: boolean
+    default: true
+    description: 工艺路线是否要求进入 approved 状态。
+  include.product_bom:
+    type: boolean
+    default: true
+    description: 是否准备产品 BOM。
+  product_bom.items:
+    type: array
+    default: []
+    description: 产品 BOM 明细；include.product_bom=true 时提供。
+  include.process_bom:
+    type: boolean
+    default: true
+    description: 是否准备工艺 BOM。
+  process_bom.items:
+    type: array
+    default: []
+    description: 工艺 BOM 明细；include.process_bom=true 时提供。
+steps:
+  - id: product
+    use: standard/master-data/product
+    description: 准备产品主数据。
+    with:
+      product.name: "{{ inputs.product.name }}"
+      product.code: "{{ inputs.product.code }}"
+      product.family: "{{ inputs.product.family }}"
+  - id: route
+    use: standard/master-data/process-route
+    depends_on: [product]
+    description: 准备工艺路线与工序；路线名称进入人工复核。
+    with:
+      route.name: "{{ inputs.route.name }}"
+      route.product: "{{ product.id }}"
+      route.procedures: "{{ inputs.route.procedures }}"
+      route.require_approved: "{{ inputs.route.require_approved }}"
+  - id: product_bom
+    use: standard/master-data/product-bom
+    depends_on: [product]
+    when: "{{ inputs.include.product_bom }}"
+    description: 可选：维护产品 BOM。
+    with:
+      product_bom.product: "{{ product.id }}"
+      product_bom.items: "{{ inputs.product_bom.items }}"
+  - id: process_bom
+    use: standard/master-data/process-bom
+    depends_on: [route]
+    when: "{{ inputs.include.process_bom }}"
+    description: 可选：维护工艺 BOM。
+    with:
+      process_bom.route: "{{ route.id }}"
+      process_bom.items: "{{ inputs.process_bom.items }}"
+verify:
+  - path: product.name
+    op: eq
+    value: "{{ inputs.product.name }}"
+  - path: route.name
+    op: eq
+    value: "{{ inputs.route.name }}"
+outputs:
+  product_id: "{{ product.id }}"
+  product_name: "{{ product.name }}"
+  product_code: "{{ product.code }}"
+  route_id: "{{ route.id }}"
+  route_name: "{{ route.name }}"
+  route_code: "{{ route.code }}"
+examples:
+  - product:
+      name: 无糖可乐
+      code: auto
+      family: 测试产品
+    route:
+      name: 无糖可乐-工艺路线
+      procedures:
+        - use_existing: CNC1
+        - create:
+            name: 标准工序2
+            type: 外协
+      require_approved: true
+    include:
+      product_bom: true
+      process_bom: true
+    product_bom:
+      items:
+        - component_ref: TEST-MAT-001
+          quantity: 2
+    process_bom:
+      items:
+        - component_ref: TEST-MAT-001
+          quantity: 2
+          procedure_ref: 标准工序2
