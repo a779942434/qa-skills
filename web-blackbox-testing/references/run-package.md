@@ -14,7 +14,7 @@ python scripts/qa_case.py report --run-dir <run-dir>
 
 `audit` 退出码：0=通过，1=质量缺口，2=结构损坏。
 `gaps --strict` 退出码：0=ready，1=仍有阻塞缺口；它回答“还有什么没测/没通过/证据过期”，不等同于 audit 的结构门禁。
-`init --from-cases` 可导入完整 `coverage.json` sidecar 或纯 cases 数组。
+`init --from-cases` 可导入完整 `coverage.json` sidecar 或纯 cases 数组。导入生成技能 sidecar 前先运行 `validate_cases.py --strict`；生成端 `coverage.json` 负责设计覆盖审计，运行包 `coverage.json` 负责记录执行状态，职责不同，不要互相覆盖。
 
 ## 文件职责
 
@@ -34,6 +34,7 @@ python scripts/qa_case.py report --run-dir <run-dir>
 
 - `implementation_defect` 才能进入 ONES；`requirement_risk`、`environment_blocked`、`test_artifact` 分别进入决策、阻塞、脚本问题台账。
 - 每条 `R-xx` 必须有 `oracle.mode` + `oracle.expected` 才能自动判缺陷；口径未定时用 `decision` 记录 `open/pending`，确认后写 `confirmed/approved/resolved`。
+- 内部数据和证据版本继续用 `R-xx`；测试报告/缺陷清单的需求引用由 `contract.requirements[].quote` 渲染为需求正文（可附 `R-xx`），关联用例单独保留 `TC-xx`。
 - P0/P1 缺陷至少两个证据通道，或显式声明 `allow_single_channel=true` 的确定性 API/SQL 复现。
 - 正式缺陷必须有需求引用、证据ID、2/2 或确定性接口复现；证据分 E0 口述/E1 文档/E2 代码/E3 运行/E4 多通道，缺陷 `ready` 及以上必须有 E3/E4。
 - 证据自动绑定当前需求版本、环境快照和数据批次；需求/环境/批次变化后，旧证据会被 `gaps` 标为 `stale`，不能继续当作通过依据。

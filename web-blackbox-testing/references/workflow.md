@@ -22,8 +22,8 @@
 
 ## 用例生成与执行
 
-1. 把需求输入**完整**交给 `$generate-manufacturing-test-cases`，指定颗粒度，拿八列用例表。
-2. 标准/深度包用 `qa_case.py init --with-runner [--from-cases cases.json]` 建 runner 和 coverage；核对前置数据。
+1. 把需求、补充规则、关联历史和所选领域包**完整**交给 `$generate-manufacturing-test-cases`，指定颗粒度，拿八列用例表 + `coverage.json` v2；先运行 `validate_cases.py coverage.json --markdown cases.md --strict`，不通过不得进入执行。
+2. 标准/深度包用 `qa_case.py init --with-runner --from-cases coverage.json` 建 runner 和运行包；`ADV-xx` 对抗候选不计入需求覆盖，`R-xx`、分区和决策用于执行前核对，产品确认后才把候选转正。
 3. 按 P0 → P1 → P2 执行（共用一次登录，统一走 `qa_case.py`）并挂错误监听；失败用例截图后转缺陷清单。
 4. 结果写回用例表并归档 `<产物根>/knowledge-base/test-cases/`。
 

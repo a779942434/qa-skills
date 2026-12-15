@@ -38,7 +38,8 @@
 | `实际结果` | 否 | 实测行为 | `无响应` |
 | `复现率` | 否 | 如 `3/3` | `3/3` |
 | `证据` | 否 | **纯文件名/通配符**，空格或顿号分隔 | `BUG-01.png export_*.xlsx` |
-| `需求引用` | 否 | 需求点/PRD 条号 | `PRD-3.2` |
+| `需求引用` | 否 | **需求正文为主**，括号附 `R-xx` 追溯；结构化缺陷从 `contract.json` 自动回填，正文缺失才回退原引用 | `数量必须大于 0（R-01）` |
+| `关联用例` | 否 | 触发该缺陷的正式用例，独立列 `TC-xx` | `TC-01、TC-02` |
 | `分类` | 新结构化缺陷必填 | `implementation_defect` / `requirement_risk` / `environment_blocked` / `test_artifact` | `implementation_defect` |
 | `置信度` | 新结构化缺陷必填 | `high` / `medium` / `low` | `high` |
 | `复现方式` | 新结构化缺陷必填 | `2/2`、确定性 API、单通道模式等 | `2/2` |
@@ -46,7 +47,7 @@
 | `ONES单号` | 否 | 提交后回填 | `#211474` |
 | `备注` | 否 | 补充说明 | `待产品确认` |
 
-行格式统一为 `- 字段名：值`。
+行格式统一为 `- 字段名：值`。缺陷记录若手工填写 `requirement_ref_text`，优先使用该展示文本；否则由 `contract.json` 的 `quote` 解析需求正文，避免报告只显示 `R-xx`。
 
 > **缺 `严重程度` 会被解析侧明确报 `[清单校验] ...缺必填字段 严重程度`**，不会静默丢字段。
 > 新结构化缺陷还必须通过 `qa_skill_common.oracle.validate_defect()`：只有 `implementation_defect` 且证据/复现/需求引用齐全才允许进入 ONES。
@@ -61,5 +62,5 @@
 
 | 侧 | 文件 | 调用 |
 | --- | --- | --- |
-| 生成（web） | `qa_skill_common/report_gen.py` → `gen_bug()` | `bug_report_schema.render()` |
+| 生成（web） | `qa_skill_common/report_gen.py` → `gen_bug(..., requirements=contract.requirements)` | `bug_report_schema.render()` |
 | 解析（ones） | `ones-create-linked-defect/scripts/ones_submit_defects.py` → `parse_bug_report()` | `bug_report_schema.parse()` |

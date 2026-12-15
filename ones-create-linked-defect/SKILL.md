@@ -38,6 +38,7 @@ description: >-
 `config/field-mapping.yaml`（换项目只改配置，不动本文件与 references）。
 
 **上游衔接**：优先读取运行包 `defects.json`（分类、置信度、证据ID、复现方式、ONES 状态）；
+需求引用优先用 `requirement_ref_text`，否则从同目录 `contract.json` 的 `quote` 自动渲染正文并附 `R-xx`，关联用例单独取 `case_ids`。
 Markdown 缺陷清单仅作人工阅读和旧数据兼容。只有 `implementation_defect` 且通过 oracle 门槛的缺陷才能提交。
 
 ## 前置

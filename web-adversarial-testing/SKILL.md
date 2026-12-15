@@ -7,7 +7,7 @@ description: >-
 # Web 对抗性测试（探索性）
 
 > 这是 `web-blackbox-testing` 的**可选补充**，不默认启用，不替代需求内标准用例。
-> 输入是需求原文 + 已有八列用例表/运行包；输出是独立的 `risk-supplement.md`。
+> 输入是需求原文 + 已有八列用例表/运行包，可承接生成技能产出的 `coverage.json.adversarial_candidates`；输出是独立的 `risk-supplement.md`。
 
 ## 触发边界
 

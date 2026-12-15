@@ -22,7 +22,7 @@ description: >-
 
 ## 标准运行包（standard/deep）
 
-- 标准/深度测先 `qa_case.py init` 建运行包（manifest/contract/coverage/evidence/defects.json），结束跑 `audit --strict`。
+- 标准/深度测先用生成技能产出并校验 `coverage.json` v2（`validate_cases.py --strict`），再 `qa_case.py init --from-cases` 建运行包（manifest/contract/coverage/evidence/defects.json），结束跑 `audit --strict`。
 - 每条 `R-xx` 用 `oracle` 写判定依据、`decision` 留产品口径；收尾 `gaps --strict` 查未执行/阻塞/失败/待确认/过期证据。
 - 判定走 `qa_action`；API/SQL 专用判断在 coverage 中显式写 `oracle_mode=api/db`，不要伪造 UI 判定。
 - 失败 ≥3 条先 `qa_case.py triage init` 分流（A/B1/B2/C/D/U）；缺陷准入只认 E3/E4 运行证据，U 未定性不算通过。
@@ -54,7 +54,7 @@ description: >-
 6. **不碰历史数据**：只操作本轮创建或用户明确授权的数据；未确认环境性质时按生产环境保守处理。
 7. **判定缺陷前必须多信号**：结论是「无提示/无法操作/未生效」时，必须确认四源（新接口 + toast + 内联错误 + 数据变化）**全为负**（`judge_action` 的 `reason="silent"`）；只看单层信号不得下结论。**控件能力必须行为判定**（多选＝连选两个看是否都保留），禁止靠 DOM class / `.el-tag` / 数量猜；未实测不得写「单选 / 不可改 / 不可用」；判定统一走 `qa_action`。
 8. **输出限长不得砍判据**：禁止裸 dump，结构输出走 `qa_skill_common/output.py` 的 `emit()`。**判定信号（toast / 内联错误 / HTTP 状态 / data_diff）永不截断**，只截元素列表、文本 dump 等观察字段——截断它们会把「有 toast 的拦截」误判成「静默无反馈」（BUG-009 的真实误报路径）。
-9. **用例必须走生成技能**：给了完整需求/PRD/流程图，或要求「按需求测」时，必须调 `$generate-manufacturing-test-cases` 出八列用例表（含需求点清单 + 扫描台账 + 三级覆盖核销），不得自行手写简表；仅「快速核心流」（用户明确要求快速冒烟且未给完整需求）可省略。
+9. **用例必须走生成技能**：给了完整需求/PRD/流程图，或要求「按需求测」时，必须调 `$generate-manufacturing-test-cases` 出八列用例表与 `coverage.json` v2（含需求点、分区、触发扫描、12 视角、对抗补充、历史矩阵、三级覆盖核销），经 `validate_cases.py --strict` 后再执行，不得自行手写简表；仅「快速核心流」（用户明确要求快速冒烟且未给完整需求）可省略。
 
 ### B. 默认做法（可自行决定，不必逐一确认）
 

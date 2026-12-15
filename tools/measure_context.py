@@ -110,6 +110,11 @@ SETS = {
     # 按需（场景/排障），不进上面的常规口径
     "按需·可选（不叠加）": [
         "generate-manufacturing-test-cases/references/scenarios.md",
+        "generate-manufacturing-test-cases/references/model.md",
+        "generate-manufacturing-test-cases/references/domain-packs/scheduling.md",
+        "generate-manufacturing-test-cases/references/domain-packs/approval.md",
+        "generate-manufacturing-test-cases/references/domain-packs/import-export.md",
+        "generate-manufacturing-test-cases/references/domain-packs/reporting.md",
         "web-blackbox-testing/references/toolbox.md",
         "web-blackbox-testing/references/test-scope.md",
         "web-blackbox-testing/references/advanced-ui.md",
@@ -162,7 +167,7 @@ def run_chars(check=False):
             ok_all = ok_all and not bad
             print(f"   {c:>6} 字  {f.relative_to(ROOT)}{'  ✗ 超预算' if bad else ''}")
         print("\n--- reference 单文件预算 ---")
-        for f in sorted(ROOT.glob("*/references/*.md")):
+        for f in sorted(ROOT.glob("*/references/**/*.md")):
             c = len(f.read_text(encoding="utf-8"))
             bad = c > REFERENCE_MAX
             ok_all = ok_all and not bad

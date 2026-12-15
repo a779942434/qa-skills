@@ -20,6 +20,10 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB_SKILL = ROOT / "web-blackbox-testing/SKILL.md"
 ADVERSARIAL_SKILL = ROOT / "web-adversarial-testing/SKILL.md"
 WORKFLOW_REF = ROOT / "web-blackbox-testing/references/workflow.md"
+GENERATE_SKILL = ROOT / "generate-manufacturing-test-cases/SKILL.md"
+GENERATE_MODEL = ROOT / "generate-manufacturing-test-cases/references/model.md"
+GENERATE_VALIDATOR = ROOT / "generate-manufacturing-test-cases/scripts/validate_cases.py"
+DOMAIN_PACKS = ROOT / "generate-manufacturing-test-cases/references/domain-packs"
 QA_COMMON = ROOT / "qa_skill_common"
 README = QA_COMMON / "README.md"
 # 包初始化文件没有独立职责，不进模块表
@@ -110,6 +114,30 @@ def check_adversarial_anchors():
     return problems
 
 
+
+def check_generate_contract():
+    """细粒度用例生成技能必须保留通用契约、12 视角和可插拔领域包入口。"""
+    problems = []
+    required = (
+        (GENERATE_SKILL, ("12 视角", "validate_cases.py", "domain-packs", "对抗候选")),
+        (GENERATE_MODEL, ("case_schema_version", "trigger_scan", "lens_scan",
+                          "adversarial_candidates", "history_impact", "covers_partition_refs")),
+    )
+    for path, markers in required:
+        if not path.exists():
+            problems.append("缺少细粒度用例生成文件：{}".format(path.relative_to(ROOT)))
+            continue
+        text = path.read_text(encoding="utf-8")
+        for marker in markers:
+            if marker not in text:
+                problems.append("{} 缺少通用覆盖锚点：{}".format(path.relative_to(ROOT), marker))
+    if not GENERATE_VALIDATOR.exists():
+        problems.append("缺少 coverage v2 校验入口：generate-manufacturing-test-cases/scripts/validate_cases.py")
+    if not DOMAIN_PACKS.exists():
+        problems.append("缺少可插拔领域包目录：generate-manufacturing-test-cases/references/domain-packs")
+    return problems
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("-v", "--verbose", action="store_true")
@@ -151,6 +179,7 @@ def main(argv=None):
         print("模块索引: ✓ 与 qa_skill_common 一致")
 
     problems.extend(check_adversarial_anchors())
+    problems.extend(check_generate_contract())
 
     if problems:
         print("\n✗ 文档闸门未通过：")

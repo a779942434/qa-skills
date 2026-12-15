@@ -15,10 +15,15 @@ import ones_submit_defects as ONE  # noqa: E402
 
 
 class StructuredDefectsTest(unittest.TestCase):
-    def _make(self, record, evidence_ids=("EV-1",)):
+    def _make(self, record, evidence_ids=("EV-1",), contract_requirements=None):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         run = Path(tmp.name)
+        if contract_requirements is not None:
+            (run / "contract.json").write_text(
+                json.dumps({"requirements": contract_requirements}, ensure_ascii=False),
+                encoding="utf-8",
+            )
         (run / "evidence").mkdir()
         (run / "evidence" / "e.png").write_bytes(b"x")
         items = [{"id": eid, "path": "evidence/e.png", "type": "ui"} for eid in evidence_ids]
@@ -46,6 +51,24 @@ class StructuredDefectsTest(unittest.TestCase):
         self.assertEqual(len(bugs), 1)
         self.assertEqual(bugs[0]["key"], "BUG-01")
         self.assertEqual(bugs[0]["evidence"], ["evidence/e.png"])
+        self.assertEqual(bugs[0]["fields"]["需求引用"], "R-01")
+
+    def test_requirement_body_and_related_cases_resolved_from_contract(self):
+        path = self._make(
+            self._record(case_ids=["TC-01", "TC-02"]),
+            contract_requirements=[{"id": "R-01", "quote": "数量必须大于 0"}],
+        )
+        bugs, _ = ONE.parse_defects_json(path)
+        self.assertEqual(bugs[0]["fields"]["需求引用"], "数量必须大于 0（R-01）")
+        self.assertEqual(bugs[0]["fields"]["关联用例"], "TC-01、TC-02")
+
+    def test_explicit_requirement_ref_text_overrides_contract(self):
+        path = self._make(
+            self._record(requirement_ref_text="产品确认后的需求摘要"),
+            contract_requirements=[{"id": "R-01", "quote": "原始需求正文"}],
+        )
+        bugs, _ = ONE.parse_defects_json(path)
+        self.assertEqual(bugs[0]["fields"]["需求引用"], "产品确认后的需求摘要")
 
     def test_requirement_risk_is_rejected(self):
         path = self._make(self._record(classification="requirement_risk"))

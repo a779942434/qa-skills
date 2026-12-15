@@ -1059,6 +1059,16 @@ def cmd_report(args):
             "证据ID": rec.get("evidence_ids", []),
             "耗时ms": rec.get("duration_ms", 0),
         })
+    # 检查点记录可能早于 coverage 元数据；用 coverage 的 R-xx 补齐，保证报告能解析需求正文。
+    coverage_refs = {
+        str(cid): list(rec.get("requirement_refs") or [])
+        for cid, rec in (cov.get("cases") or {}).items()
+    }
+    for case in state_cases:
+        if not (case.get("需求点") or case.get("requirement_refs")):
+            refs = coverage_refs.get(str(case.get("id") or "")) or []
+            if refs:
+                case["需求点"] = refs
     cases = state_cases
     if args.case:
         cases = [c for c in cases if c.get("id") == args.case]
@@ -1089,7 +1099,8 @@ def cmd_report(args):
                       conclusions=conclusions.get("结论") or None,
                       coverage=cov.get("summary") or None,
                       evidence_index=(pkg.get("evidence") or {}).get("items") or None,
-                      defects=(pkg.get("defects") or {}).get("defects") or None)
+                      defects=(pkg.get("defects") or {}).get("defects") or None,
+                      requirements=(pkg.get("contract") or {}).get("requirements") or None)
     out = Path(args.out).expanduser() if args.out else (
         run_dir / "test-reports" / "{}_测试报告.md".format(state.feature or "测试"))
     out.parent.mkdir(parents=True, exist_ok=True)

@@ -27,5 +27,6 @@ python3 -m unittest discover -s tools/tests -q
 echo "===== 7/7 技能单测 ====="
 python3 -m unittest discover -s ones-create-linked-defect/scripts/tests -q
 python3 -m unittest discover -s generate-arun-api-scripts/scripts/tests -q
+python3 -m unittest discover -s generate-manufacturing-test-cases/scripts/tests -q
 
 echo "✓ CI 门禁全部通过"

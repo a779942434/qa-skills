@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from qa_skill_common import bug_report_schema as bug_schema  # noqa: E402
 from qa_skill_common import oracle  # noqa: E402
 from qa_skill_common import paths as qa_paths  # noqa: E402
+from qa_skill_common import requirement_refs as req_refs  # noqa: E402
 from qa_skill_common.bbt_helpers import wait_app_ready
 from ones_config import load_field_mapping  # noqa: E402
 from ones_submission import (  # noqa: E402
@@ -144,6 +145,15 @@ def parse_defects_json(json_path):
         except Exception:
             evidence_items = []
     evidence_map = {str(x.get("id")): x for x in evidence_items}
+    contract_requirements = []
+    contract_path = path.parent / "contract.json"
+    if contract_path.exists():
+        try:
+            contract = json.loads(contract_path.read_text(encoding="utf-8"))
+            if isinstance(contract, dict) and isinstance(contract.get("requirements"), list):
+                contract_requirements = contract["requirements"]
+        except Exception:
+            contract_requirements = []
     bugs = []
     for rec in records:
         gate = oracle.validate_defect(rec, strict=False)
@@ -165,6 +175,19 @@ def parse_defects_json(json_path):
                 + ", ".join(missing_evidence_ids)
             )
         evidence_files = list(dict.fromkeys(str(x) for x in evidence_files if x))
+        refs = req_refs.normalize_refs(rec.get("requirement_refs"))
+        req_display = req_refs.clean_text(rec.get("requirement_ref_text"))
+        if not req_display and refs:
+            if req_refs.has_requirement_quote(refs, contract_requirements):
+                req_display = req_refs.format_requirement_references(refs, contract_requirements)
+            else:
+                req_display = ", ".join(refs)
+        case_refs = rec.get("case_ids") or rec.get("case_refs") or rec.get("case_id") or []
+        if isinstance(case_refs, str):
+            case_refs = [case_refs]
+        elif not isinstance(case_refs, (list, tuple, set)):
+            case_refs = [case_refs]
+        case_text = "、".join(dict.fromkeys(str(x).strip() for x in case_refs if str(x).strip()))
         fields = {
             "严重程度": rec.get("severity_local") or rec.get("severity") or "一般",
             "环境": rec.get("environment", "") if isinstance(rec.get("environment"), str)
@@ -175,7 +198,8 @@ def parse_defects_json(json_path):
             "实际结果": rec.get("actual", ""),
             "复现率": rec.get("reproducibility", ""),
             "证据": " ".join(str(x) for x in evidence_files),
-            "需求引用": rec.get("requirement_ref_text") or ", ".join(str(x) for x in (rec.get("requirement_refs") or [])),
+            "需求引用": req_display,
+            "关联用例": case_text,
             "分类": rec.get("classification", ""),
             "置信度": rec.get("confidence", ""),
             "复现方式": rec.get("reproduction_method", ""),

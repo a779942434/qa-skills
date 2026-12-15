@@ -130,6 +130,39 @@ class TestReport(unittest.TestCase):
         self.assertIn("C01", text)
         self.assertIn("通过 1", text)
 
+    def test_report_resolves_requirement_body_from_contract(self):
+        RP.init_run_package(self.run_dir, "需求正文回流", mode="standard", requirements=["R-01"])
+        RP.upsert_requirement(self.run_dir, {
+            "id": "R-01", "quote": "数量必须大于 0", "source": "PRD 3.1",
+            "status": "defined",
+        }, force=True)
+        RP.upsert_case(self.run_dir, {
+            "id": "C01", "priority": "P0", "requirement_refs": ["R-01"],
+            "oracle_mode": "api", "status": "通过", "evidence_ids": [],
+        }, force=True)
+        rc, out = _call(["report", "--run-dir", str(self.run_dir)])
+        self.assertEqual(rc, 0, out)
+        text = Path(json.loads(out)["report"]).read_text(encoding="utf-8")
+        self.assertIn("| 用例ID | 需求引用 |", text)
+        self.assertIn("数量必须大于 0（R-01）", text)
+
+    def test_report_backfills_requirement_refs_for_state_case(self):
+        RP.init_run_package(self.run_dir, "检查点补齐", mode="standard", requirements=["R-01"])
+        RP.upsert_requirement(self.run_dir, {
+            "id": "R-01", "quote": "数量必须大于 0", "source": "PRD 3.1",
+            "status": "defined",
+        }, force=True)
+        RP.upsert_case(self.run_dir, {
+            "id": "C01", "priority": "P0", "requirement_refs": ["R-01"],
+            "oracle_mode": "ui", "status": "通过",
+        }, force=True)
+        state = RunState.load_or_create(self.run_dir, "R5", "检查点补齐")
+        state.mark_case("C01", "core", "通过")
+        rc, out = _call(["report", "--run-dir", str(self.run_dir)])
+        self.assertEqual(rc, 0, out)
+        text = Path(json.loads(out)["report"]).read_text(encoding="utf-8")
+        self.assertIn("数量必须大于 0（R-01）", text)
+
 
 class TestErrors(unittest.TestCase):
     def test_missing_steps_file_returns_error_json(self):

@@ -1,4 +1,4 @@
 interface:
-  display_name: "制造类测试用例生成"
-  short_description: "从 PRD/流程图/补充规则生成制造/MES 业务测试用例"
-  default_prompt: "Use $generate-manufacturing-test-cases 根据 PRD 与补充规则生成标准功能测试版测试用例。"
+  display_name: "业务系统测试用例生成"
+  short_description: "基于 PRD/流程图/历史记录生成细粒度、可追溯的业务测试用例"
+  default_prompt: "Use $generate-manufacturing-test-cases 根据 PRD、补充规则与关联历史生成标准功能测试版测试用例和 coverage.json。"

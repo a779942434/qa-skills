@@ -1,0 +1,275 @@
+{
+  "case_schema_version": 2,
+  "inputs": {
+    "history_status": "provided",
+    "history_note": "",
+    "related_history": [
+      {
+        "id": "H-01",
+        "type": "regression",
+        "source": "历史缺陷/变更记录",
+        "summary": "approval 旧规则回归约束"
+      }
+    ],
+    "domain_packs": [
+      {
+        "id": "approval",
+        "path": "references/domain-packs/approval.md"
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "id": "R-01",
+      "quote": "单据审批通过后锁定编辑，撤回后恢复草稿状态",
+      "source": "PRD 3.1",
+      "status": "defined",
+      "case_ids": [
+        "TC-001",
+        "TC-002",
+        "TC-003"
+      ],
+      "dimensions": [
+        {
+          "lens": "value_boundaries",
+          "partitions": [
+            {
+              "id": "P-01",
+              "name": "主路径",
+              "required": true
+            },
+            {
+              "id": "P-02",
+              "name": "非法或边界输入",
+              "required": true
+            }
+          ]
+        },
+        {
+          "lens": "missing_disabled",
+          "partitions": [
+            {
+              "id": "P-03",
+              "name": "缺失或未配置",
+              "required": true
+            }
+          ]
+        }
+      ],
+      "oracle": {
+        "mode": "mixed",
+        "expected": "页面结果、查询接口与数据库状态一致"
+      }
+    }
+  ],
+  "cases": [
+    {
+      "id": "TC-001",
+      "priority": "P0",
+      "kind": "positive",
+      "module": "核心功能",
+      "test_point": "approval 主路径",
+      "requirement_refs": [
+        "R-01"
+      ],
+      "related_requirement_refs": [],
+      "covers_partition_refs": [
+        "R-01:P-01"
+      ],
+      "preconditions": [
+        "已准备可操作的本轮测试数据"
+      ],
+      "steps": [
+        "1.提交草稿并由审批人通过"
+      ],
+      "assertions": [
+        "状态变为已通过，编辑按钮不可用"
+      ],
+      "invariant_ids": [
+        "INV-01"
+      ],
+      "history_refs": [
+        "H-01"
+      ]
+    },
+    {
+      "id": "TC-002",
+      "priority": "P1",
+      "kind": "negative",
+      "module": "异常校验",
+      "test_point": "approval 反例",
+      "requirement_refs": [
+        "R-01"
+      ],
+      "related_requirement_refs": [],
+      "covers_partition_refs": [
+        "R-01:P-02"
+      ],
+      "preconditions": [
+        "已准备可操作的本轮测试数据"
+      ],
+      "steps": [
+        "1.对已通过单据再次执行审批"
+      ],
+      "assertions": [
+        "拦截并提示当前状态不可审批，状态保持已通过"
+      ],
+      "invariant_ids": [],
+      "history_refs": []
+    },
+    {
+      "id": "TC-003",
+      "priority": "P1",
+      "kind": "positive",
+      "module": "缺失与默认",
+      "test_point": "approval 缺失状态",
+      "requirement_refs": [
+        "R-01"
+      ],
+      "related_requirement_refs": [],
+      "covers_partition_refs": [
+        "R-01:P-03"
+      ],
+      "preconditions": [
+        "已准备可操作的本轮测试数据"
+      ],
+      "steps": [
+        "1.未配置审批人时提交审批"
+      ],
+      "assertions": [
+        "拦截并提示未找到可用审批人，单据保持草稿"
+      ],
+      "invariant_ids": [],
+      "history_refs": []
+    }
+  ],
+  "invariants": [
+    {
+      "id": "INV-01",
+      "name": "操作结果与明细数据一致",
+      "case_ids": [
+        "TC-001"
+      ]
+    }
+  ],
+  "exclusions": [],
+  "decisions": [],
+  "trigger_scan": [
+    {
+      "signal": "条件规则",
+      "source": "PRD 3.1",
+      "disposition": "requirement",
+      "requirement_refs": [
+        "R-01"
+      ]
+    }
+  ],
+  "lens_scan": [
+    {
+      "scope_ref": "R-01",
+      "lens": "sequence_state",
+      "disposition": "not_applicable",
+      "reason": "该视角不适用于本原子规则"
+    },
+    {
+      "scope_ref": "R-01",
+      "lens": "rule_composition",
+      "disposition": "not_applicable",
+      "reason": "该视角不适用于本原子规则"
+    },
+    {
+      "scope_ref": "R-01",
+      "lens": "quantity_conservation",
+      "disposition": "not_applicable",
+      "reason": "该视角不适用于本原子规则"
+    },
+    {
+      "scope_ref": "R-01",
+      "lens": "time_resource",
+      "disposition": "not_applicable",
+      "reason": "该视角不适用于本原子规则"
+    },
+    {
+      "scope_ref": "R-01",
+      "lens": "permission_scope",
+      "disposition": "not_applicable",
+      "reason": "该视角不适用于本原子规则"
+    },
+    {
+      "scope_ref": "R-01",
+      "lens": "field_mapping",
+      "disposition": "not_applicable",
+      "reason": "该视角不适用于本原子规则"
+    },
+    {
+      "scope_ref": "R-01",
+      "lens": "failure_recovery",
+      "disposition": "not_applicable",
+      "reason": "该视角不适用于本原子规则"
+    },
+    {
+      "scope_ref": "R-01",
+      "lens": "query_observability",
+      "disposition": "not_applicable",
+      "reason": "该视角不适用于本原子规则"
+    },
+    {
+      "scope_ref": "R-01",
+      "lens": "value_boundaries",
+      "disposition": "cases",
+      "case_refs": [
+        "TC-001",
+        "TC-002"
+      ]
+    },
+    {
+      "scope_ref": "R-01",
+      "lens": "missing_disabled",
+      "disposition": "cases",
+      "case_refs": [
+        "TC-003"
+      ]
+    },
+    {
+      "scope_ref": "R-01",
+      "lens": "concurrency_idempotency",
+      "disposition": "adversarial",
+      "adversarial_refs": [
+        "ADV-01"
+      ]
+    },
+    {
+      "scope_ref": "R-01",
+      "lens": "history_regression",
+      "disposition": "cases",
+      "case_refs": [
+        "TC-001"
+      ]
+    }
+  ],
+  "adversarial_candidates": [
+    {
+      "id": "ADV-01",
+      "lens": "concurrency_idempotency",
+      "hypothesis": "重复提交是否产生两条结果",
+      "source_refs": [
+        "R-01"
+      ],
+      "disposition": "open"
+    }
+  ],
+  "history_impact": [
+    {
+      "source_ref": "H-01",
+      "relation": "regression",
+      "old_rule": "历史版本中的既有约束",
+      "affected_requirement_refs": [
+        "R-01"
+      ],
+      "disposition": "covered",
+      "case_refs": [
+        "TC-001"
+      ]
+    }
+  ]
+}

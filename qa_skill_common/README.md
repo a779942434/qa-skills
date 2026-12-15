@@ -34,10 +34,11 @@
 | `gaps.py` | **测试就绪度缺口**：区分未执行、未覆盖、环境/数据阻塞、待确认、失败、缺证据、证据过期/未绑定和明确豁免；输出 `ready` 与可执行下一步 |
 | `oracle.py` | **结论判定树**：区分 implementation_defect / requirement_risk / environment_blocked / test_artifact / pass，并校验缺陷准入门槛 |
 | `coverage.py` | 需求条款→风险→用例→不变量覆盖审计：检查孤儿用例、空决策、P0/P1 未执行和缺失映射 |
+| `requirement_refs.py` | **需求引用展示层**：内部保留 `R-xx`，报告/ONES 优先用 `contract.requirements[].quote` 渲染需求正文并附 `R-xx` 追溯；查不到正文才回退原 ID |
 | `invariants.py` | 可执行业务不变量：数量守恒、状态转移、身份唯一、时间顺序、数据血缘等 |
 | `metrics.py` | 运行包指标聚合：qa_case/qa_action 采纳率、覆盖率、无效缺陷率、复现率、耗时 |
-| `report_gen.py` | 报告/缺陷清单骨架生成：`gen_report(..., conclusions=, coverage=, evidence_index=, defects=)` 接结构化结论并单次渲染，禁止手写正文 |
-| `bug_report_schema.py` | **缺陷清单 schema**：web 产出与 ones 解析的唯一契约（标题/字段/证据行；新增分类/置信度/复现方式/证据ID/ONES单号可选字段） |
+| `report_gen.py` | 报告/缺陷清单骨架生成：`gen_report(..., conclusions=, coverage=, evidence_index=, defects=, requirements=)` / `gen_bug(..., requirements=)` 接结构化结论并单次渲染；用例表/缺陷清单自动填需求正文，禁止手写正文 |
+| `bug_report_schema.py` | **缺陷清单 schema**：web 产出与 ones 解析的唯一契约（标题/字段/证据行；含需求引用、关联用例、分类/置信度/复现方式/证据ID/ONES单号） |
 
 ## 环境配置（站点/账号不再写死）
 

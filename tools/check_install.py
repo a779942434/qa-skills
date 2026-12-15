@@ -28,7 +28,10 @@ SKILLS = ("web-blackbox-testing", "web-adversarial-testing", "ones-create-linked
 ENTRYPOINTS = {
     "web-blackbox-testing": ("scripts/qa_case.py",),
     "ones-create-linked-defect": ("scripts/ones_helpers.py", "scripts/ones_submit_defects.py"),
+    "generate-manufacturing-test-cases": ("scripts/validate_cases.py",),
 }
+# 只有依赖公共实现包的技能才要求 scripts/qa_skill_common；独立脚本技能不强制。
+COMMON_SKILLS = {"web-blackbox-testing", "ones-create-linked-defect"}
 
 
 def run(cmd: list[str], cwd: Path, timeout: int = 40) -> tuple[int, str, str]:
@@ -61,16 +64,17 @@ def check_root(root: Path, strict: bool) -> list[str]:
             problems.append(f"{skill}: 缺少 SKILL.md")
             continue
         if skill in ENTRYPOINTS:
-            common = d / "scripts/qa_skill_common/__init__.py"
-            if not common.exists():
-                problems.append(f"{skill}: 缺少 scripts/qa_skill_common/__init__.py")
-                continue
-            # 只验证 import，不启动浏览器；--help 只验证 argparse/模块导入链。
-            code = "import sys; sys.path.insert(0, 'scripts'); import qa_skill_common; print('ok')"
-            rc, out, err = run([sys.executable, "-c", code], d)
-            if rc != 0 or "ok" not in out:
-                problems.append(f"{skill}: import qa_skill_common 失败: {(err or out).strip()[:200]}")
-                continue
+            if skill in COMMON_SKILLS:
+                common = d / "scripts/qa_skill_common/__init__.py"
+                if not common.exists():
+                    problems.append(f"{skill}: 缺少 scripts/qa_skill_common/__init__.py")
+                    continue
+                # 只验证 import，不启动浏览器；--help 只验证 argparse/模块导入链。
+                code = "import sys; sys.path.insert(0, 'scripts'); import qa_skill_common; print('ok')"
+                rc, out, err = run([sys.executable, "-c", code], d)
+                if rc != 0 or "ok" not in out:
+                    problems.append(f"{skill}: import qa_skill_common 失败: {(err or out).strip()[:200]}")
+                    continue
             for rel in ENTRYPOINTS[skill]:
                 entry = d / rel
                 if not entry.exists():
